@@ -193,9 +193,14 @@ Available OpenAI voices: alloy, echo, fable, onyx, nova, shimmer
 Create `.voicemode.env` in your project:
 
 ```bash
-export VOICEMODE_VOICES="af_nova,nova"
-export VOICEMODE_TTS_SPEED=1.2
+VOICEMODE_VOICES=af_nova,nova
+VOICEMODE_TTS_SPEED=1.2
 ```
+
+A project file may set voice and pacing keys only (voices, speed, chimes and
+silence padding, among others). Service URLs, API keys and paths go in the
+environment or `~/.voicemode/voicemode.env`. The full list:
+[What a project file can set](../guides/configuration.md#what-a-project-file-can-set).
 
 Learn more: [Configuration Guide](../guides/configuration.md)
 

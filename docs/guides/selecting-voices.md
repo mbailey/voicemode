@@ -33,11 +33,16 @@ This ensures you get your preferred voice when possible, regardless of which pro
 ## Configuring Voice Preferences
 
 ### Quick Setup
-Add to your `.voicemode.env`:
+Add to `~/.voicemode/voicemode.env`, or to a `.voicemode.env` in your project:
 ```bash
 # Try Kokoro first, fallback to OpenAI
 VOICEMODE_VOICES=af_sky,nova,alloy
 ```
+
+`VOICEMODE_VOICES` chooses among the endpoints your environment or
+`~/.voicemode/voicemode.env` already configures; a project file cannot add an
+endpoint. See
+[What a project file can set](configuration.md#what-a-project-file-can-set).
 
 ### Voice-First Examples
 

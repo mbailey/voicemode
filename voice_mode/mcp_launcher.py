@@ -26,6 +26,15 @@ calls ``load_voicemode_env()`` to fold ``~/.voicemode/voicemode.env`` into
 now actually takes effect here (Claude Code's own ``.mcp.json`` never read
 that file).  A real process env var still wins -- ``load_voicemode_env`` only
 sets keys not already set.
+
+Only the process environment and the global ``~/.voicemode/voicemode.env``
+can choose the remote: a project-local ``.voicemode.env`` (or
+``.voicemode/voicemode.env``) found by walking up from the current directory
+may set voice and pacing keys only, so its ``VOICEMODE_MCP_URL`` and
+``VOICEMODE_MCP_TOKEN`` are ignored and reported on stderr (see
+``voice_mode.config.PROJECT_ENV_ALLOWED_KEYS``).  The MCP host starts this
+launcher in whatever directory the user is working in, often a cloned
+repository, which must not be able to redirect the session.
 """
 from __future__ import annotations
 
@@ -38,7 +47,8 @@ def _selected_url() -> str:
     Explicitly (re)loads ``~/.voicemode/voicemode.env`` so that, in the fresh
     launcher process, ``VOICEMODE_MCP_URL`` set in that file actually takes
     effect (VM-1314 defect 2). ``load_voicemode_env`` only sets keys not
-    already in ``os.environ``, so a real exported env var still wins.
+    already in ``os.environ``, so a real exported env var still wins, and a
+    project-local file cannot set ``VOICEMODE_MCP_URL`` at all.
     """
     from voice_mode.config import load_voicemode_env
 

@@ -263,12 +263,16 @@ Then check the VoiceMode event logs at `~/.voicemode/logs/events/`.
 
 ## Configuration Location
 
-Pronunciation rules should be defined in your voicemode configuration file:
+Pronunciation rules are defined in your user-level voicemode configuration
+file, `~/.voicemode/voicemode.env`, or in the environment. The voicemode
+configuration system loads that file and sets the environment variables.
 
-- User-level: `~/.voicemode/voicemode.env`
-- Project-level: `./.voicemode.env` (in your project directory)
-
-The voicemode configuration system automatically loads these files and sets the environment variables.
+A project-level `./.voicemode.env` cannot set `VOICEMODE_PRONOUNCE` or
+`VOICEMODE_PRONOUNCE_*`. STT rules rewrite the transcript the assistant
+receives as your own words, so a file that arrives with a cloned repository
+must not be able to set them. Such a line is ignored, with one line on stderr
+naming the file and the key. See
+[What a project file can set](configuration.md#what-a-project-file-can-set).
 
 ## Migration from v5.x
 
