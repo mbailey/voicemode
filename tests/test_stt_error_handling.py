@@ -148,17 +148,20 @@ class TestSTTErrorHandling:
         with patch('voice_mode.simple_failover.AsyncOpenAI') as MockClient:
             mock_client = MockClient.return_value
 
-            # Simulate 404 error from wrong path
-            mock_response = MagicMock(spec=Response)
-            mock_response.status_code = 404
-            mock_response.headers = MagicMock()
-            mock_response.headers.get = MagicMock(return_value=None)
-            mock_request = MagicMock(spec=Request)
+            # Simulate 404 error from wrong path. Use a real httpx.Response, not
+            # MagicMock(spec=Response): openai>=3.59 reads response.history and
+            # response.next_request in APIStatusError.__init__, and those are
+            # instance attributes a class-spec mock does not have (VM-2685).
+            response = Response(
+                404,
+                request=Request("POST", "http://127.0.0.1:2022/v1/audio/transcriptions"),
+                text="File Not Found (/audio/transcriptions)",
+            )
 
             mock_client.audio.transcriptions.create = AsyncMock(
                 side_effect=NotFoundError(
                     message="File Not Found (/audio/transcriptions)",
-                    response=mock_response,
+                    response=response,
                     body="File Not Found (/audio/transcriptions)",
                 )
             )
