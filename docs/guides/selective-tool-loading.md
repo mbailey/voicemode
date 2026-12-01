@@ -27,12 +27,33 @@ export VOICEMODE_TOOLS_ENABLED=converse,service,statistics
 ```
 
 ### Blacklist Mode
-Use `VOICEMODE_TOOLS_DISABLED` to load all tools except specific ones. Useful when you want most tools but need to exclude a few.
+Use `VOICEMODE_TOOLS_DISABLED` to load all tools except specific ones, and except the opt-in tools below. Useful when you want most tools but need to exclude a few.
 
 ```bash
-# Load all tools except the service uninstallers
-export VOICEMODE_TOOLS_DISABLED=whisper_uninstall,kokoro_uninstall
+# Load all tools except statistics (and except the opt-in tools)
+export VOICEMODE_TOOLS_DISABLED=statistics
 ```
+
+### Opt-in Tools
+Tools that remove services or write the global config are opt-in by name. Blacklist mode never loads them, whatever `VOICEMODE_TOOLS_DISABLED` says. They load only when you name them in `VOICEMODE_TOOLS_ENABLED`:
+
+| Name to put in `VOICEMODE_TOOLS_ENABLED` | Tools it loads |
+|------------------------------------------|----------------|
+| `whisper_uninstall` | `whisper_uninstall` |
+| `kokoro_uninstall` | `kokoro_uninstall` |
+| `whisper_model_install` | `whisper_model_install` |
+| `configuration_management` | `update_config`, `config_reload`, `list_config_keys`, `show_config_files` |
+
+`whisper_model_remove` and `mlx_audio_uninstall` are also held back from blacklist mode; they register no tools today.
+
+```bash
+# Voice plus the configuration tools
+export VOICEMODE_TOOLS_ENABLED=converse,service,configuration_management
+```
+
+When both variables are set, `VOICEMODE_TOOLS_ENABLED` wins, so there is no "blacklist plus one opt-in tool" setting: to use an opt-in tool, list every tool you want in `VOICEMODE_TOOLS_ENABLED`.
+
+Whitelist mode loads exactly the tools defined in the files you name, nothing else. Naming one `whisper_*` file does not load the other whisper tools.
 
 ## Configuration Methods
 
@@ -71,14 +92,15 @@ Edit your `.mcp.json` file:
 ### Core Tools
 - `converse` - Main voice conversation tool (includes TTS and STT)
 - `statistics` - Voice conversation statistics and dashboard
-- `configuration_management` - Configuration file management
+- `configuration_management` - Configuration file management (opt-in by name)
 - `providers` - Voice provider management
 - `devices` - Audio device detection and management
 
 ### Service Management Tools
 - `service` - Unified service management
-- `whisper_uninstall` - Whisper removal
-- `kokoro_uninstall` - Kokoro TTS removal
+- `whisper_uninstall` - Whisper removal (opt-in by name)
+- `kokoro_uninstall` - Kokoro TTS removal (opt-in by name)
+- `whisper_model_install` - Whisper model download (opt-in by name)
 - `livekit_*` - LiveKit-related tools
 
 Whisper and Kokoro are installed with the CLI, not an MCP tool:
@@ -119,11 +141,11 @@ export VOICEMODE_TOOLS_ENABLED=converse,service,statistics,configuration_managem
 ```
 
 ### All Tools
-To load all available tools:
+To load every tool except the opt-in ones, use blacklist mode and list only the tools you do not need:
 ```bash
-export VOICEMODE_TOOLS_DISABLED=""
-# Or use blacklist to exclude specific tools only
+export VOICEMODE_TOOLS_DISABLED=statistics
 ```
+An empty `VOICEMODE_TOOLS_DISABLED` is the default mode (`converse`, `service`). To include the opt-in tools as well, name every tool you want in `VOICEMODE_TOOLS_ENABLED`.
 
 ### Default Behavior
 If no configuration is set, VoiceMode loads essential tools only (`converse`, `service`).

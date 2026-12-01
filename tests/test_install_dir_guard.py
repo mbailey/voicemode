@@ -155,10 +155,14 @@ def test_mcp_server_registers_no_install_tools(env):
     assert not (tools & _REMOVED_TOOLS), tools & _REMOVED_TOOLS
 
 
-def test_blacklist_mode_still_loads_other_service_tools():
-    """The check above is not vacuous: blacklist mode does load subdir tools."""
-    tools = _registered_tools(VOICEMODE_TOOLS_DISABLED="statistics")
-    assert {"kokoro_uninstall", "whisper_uninstall"} <= tools
+def test_selected_service_tools_still_register():
+    """The check above is not vacuous: selected subdir tool modules do register.
+
+    The uninstallers are opt-in by name (blacklist mode holds them back,
+    VM-2725), so name them in a whitelist.
+    """
+    tools = _registered_tools(VOICEMODE_TOOLS_ENABLED="kokoro_uninstall,whisper_uninstall")
+    assert tools == {"kokoro_uninstall", "whisper_uninstall"}
 
 
 # --- force_reinstall outside our checkout ----------------------------------
