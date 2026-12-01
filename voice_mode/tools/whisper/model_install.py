@@ -49,19 +49,19 @@ async def whisper_model_install(
         
     Examples:
         # Download default model
-        download_model()
+        whisper_model_install()
         
         # Download specific model
-        download_model("small.en")
+        whisper_model_install("small.en")
         
         # Download multiple models
-        download_model(["base", "small", "medium"])
+        whisper_model_install(["base", "small", "medium"])
         
         # Download all models
-        download_model("all")
+        whisper_model_install("all")
         
         # Force re-download
-        download_model("large-v3", force_download=True)
+        whisper_model_install("large-v3", force_download=True)
     """
     try:
         # Get model directory from configuration
@@ -207,7 +207,7 @@ async def whisper_model_install(
         return json.dumps(summary, indent=2)
         
     except Exception as e:
-        logger.error(f"Error in download_model: {e}")
+        logger.error(f"Error in whisper_model_install: {e}")
         return json.dumps({
             "success": False,
             "error": str(e)

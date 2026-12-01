@@ -77,18 +77,24 @@ class TestToolFiltering:
 
     def test_blacklist_mode(self):
         """Test VOICEMODE_TOOLS_DISABLED blacklist mode."""
-        from voice_mode.tools import determine_tools_to_load, get_all_available_tools
+        from voice_mode.tools import (
+            NEVER_BY_DEFAULT,
+            determine_tools_to_load,
+            get_all_available_tools,
+        )
 
         os.environ['VOICEMODE_TOOLS_DISABLED'] = "kokoro_uninstall,whisper_uninstall"
 
         tools, mode = determine_tools_to_load()
         all_tools = get_all_available_tools()
+        excluded = {"kokoro_uninstall", "whisper_uninstall"}
 
         assert "blacklist mode" in mode
         assert "kokoro_uninstall" not in tools
         assert "whisper_uninstall" not in tools
         assert "converse" in tools  # Other tools should be present
-        assert len(tools) == len(all_tools) - 2  # All tools minus the excluded ones
+        # All tools minus the opt-in ones and the excluded ones
+        assert tools == all_tools - NEVER_BY_DEFAULT - excluded
 
     def test_whitelist_takes_precedence(self):
         """Test that whitelist takes precedence when both are set."""

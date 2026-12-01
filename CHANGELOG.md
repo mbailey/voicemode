@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Tools that remove services or write the global config are opt-in by name: `whisper_uninstall`, `kokoro_uninstall`, `whisper_model_install`, and `update_config` and `config_reload` (with `list_config_keys` and `show_config_files`) via `configuration_management`. `VOICEMODE_TOOLS_DISABLED` no longer loads them; to use one, name it in `VOICEMODE_TOOLS_ENABLED`, e.g. `VOICEMODE_TOOLS_ENABLED=converse,service,configuration_management`. (VM-2725)
+
+### Fixed
+
+- Tool selection now loads exactly the tools configured: naming one `whisper_*` tool in `VOICEMODE_TOOLS_ENABLED` no longer loads the other whisper tools as well. (VM-2725)
+
 ### Removed
 
 - Removed the unused `whisper_install` and `kokoro_install` MCP tools; install with the CLI (`voicemode service install whisper`, `voicemode service install kokoro`). (VM-2689)

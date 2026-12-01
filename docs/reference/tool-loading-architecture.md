@@ -71,6 +71,11 @@ Tools are excluded if they match:
 - `*_helpers.py` - Utility modules
 - `types.py` - Type definition modules
 
+A subpackage `__init__.py` (for example `whisper/__init__.py`) must not import
+its sibling tool modules. Importing any submodule runs the package
+`__init__.py` first, so a re-export there would register every sibling's tools
+whenever one file is selected. `tests/test_tool_confine.py` checks this.
+
 ## Loading Process
 
 ### Environment Variable Processing
@@ -84,8 +89,29 @@ Three environment variables control tool loading:
 
 2. **`VOICEMODE_TOOLS_DISABLED`** (blacklist mode)
    - Comma-separated list of tools to exclude
-   - All tools except listed are loaded
+   - All tools are loaded except the listed ones and the opt-in tools in
+     `NEVER_BY_DEFAULT`
    - Medium priority
+
+### Opt-in Tools (`NEVER_BY_DEFAULT`)
+
+Tools that remove services or write the global config are opt-in by name.
+`NEVER_BY_DEFAULT` in `voice_mode/tools/__init__.py` lists them as config
+names; blacklist mode computes `all_tools - NEVER_BY_DEFAULT - excluded`, so
+it never loads them. Whitelist mode (and legacy `VOICEMODE_TOOLS`) loads them
+when named. The default mode (`converse`, `service`) is unaffected.
+
+| Config name | Tools it registers |
+|-------------|--------------------|
+| `whisper_uninstall` | `whisper_uninstall` |
+| `kokoro_uninstall` | `kokoro_uninstall` |
+| `whisper_model_install` | `whisper_model_install` |
+| `configuration_management` | `update_config`, `config_reload`, `list_config_keys`, `show_config_files` |
+| `whisper_model_remove` | none today |
+| `mlx_audio_uninstall` | none today |
+
+To opt in, name the config name in `VOICEMODE_TOOLS_ENABLED`, for example
+`VOICEMODE_TOOLS_ENABLED=converse,service,configuration_management`.
 
 3. **`VOICEMODE_TOOLS`** (legacy, deprecated)
    - Backwards compatibility

@@ -17,6 +17,26 @@ logger = logging.getLogger("voicemode")
 # Get the directory containing this file
 tools_dir = Path(__file__).parent
 
+# Tools that remove services or write the global config are opt-in by name.
+# Blacklist mode (VOICEMODE_TOOLS_DISABLED) never loads these; they load only
+# when named in VOICEMODE_TOOLS_ENABLED (or legacy VOICEMODE_TOOLS).
+# Entries are config names (file names); the tools each one holds back:
+#   whisper_uninstall        -> whisper_uninstall
+#   kokoro_uninstall         -> kokoro_uninstall
+#   whisper_model_install    -> whisper_model_install
+#   configuration_management -> update_config, config_reload,
+#                               list_config_keys, show_config_files
+#   whisper_model_remove     -> (registers nothing today)
+#   mlx_audio_uninstall      -> (registers nothing today)
+NEVER_BY_DEFAULT = frozenset({
+    "whisper_uninstall",
+    "kokoro_uninstall",
+    "whisper_model_install",
+    "configuration_management",
+    "whisper_model_remove",
+    "mlx_audio_uninstall",
+})
+
 def get_all_available_tools() -> set[str]:
     """
     Get all available tool names from the filesystem.
@@ -86,9 +106,10 @@ def determine_tools_to_load() -> tuple[set[str], str]:
         return tools_to_load, f"whitelist mode ({len(tools_to_load)} tools)"
 
     elif disabled_tools:
-        # Blacklist mode - load all except specified
+        # Blacklist mode - load all except specified, and never the opt-in
+        # tools in NEVER_BY_DEFAULT (those load only when named in a whitelist)
         excluded = parse_tool_list(disabled_tools)
-        tools_to_load = all_tools - excluded
+        tools_to_load = all_tools - NEVER_BY_DEFAULT - excluded
 
         # Log if any excluded tools don't exist (informational)
         nonexistent = excluded - all_tools
