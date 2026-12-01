@@ -30,8 +30,8 @@ export VOICEMODE_TOOLS_ENABLED=converse,service,statistics
 Use `VOICEMODE_TOOLS_DISABLED` to load all tools except specific ones. Useful when you want most tools but need to exclude a few.
 
 ```bash
-# Load all tools except service installation
-export VOICEMODE_TOOLS_DISABLED=whisper_install,kokoro_install,livekit_install
+# Load all tools except the service uninstallers
+export VOICEMODE_TOOLS_DISABLED=whisper_uninstall,kokoro_uninstall
 ```
 
 ## Configuration Methods
@@ -77,9 +77,12 @@ Edit your `.mcp.json` file:
 
 ### Service Management Tools
 - `service` - Unified service management
-- `whisper_install` - Whisper installation
-- `kokoro_install` - Kokoro TTS installation
+- `whisper_uninstall` - Whisper removal
+- `kokoro_uninstall` - Kokoro TTS removal
 - `livekit_*` - LiveKit-related tools
+
+Whisper and Kokoro are installed with the CLI, not an MCP tool:
+`voicemode service install whisper` and `voicemode service install kokoro`.
 
 ### Utility Tools
 - `claude_thinking` - Claude thinking mode tools

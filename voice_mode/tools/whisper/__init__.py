@@ -1,6 +1,5 @@
 """Whisper service tools."""
 
-from voice_mode.tools.whisper.install import whisper_install
 from voice_mode.tools.whisper.uninstall import whisper_uninstall
 from voice_mode.tools.whisper.model_install import whisper_model_install
 from voice_mode.tools.whisper.list_models import whisper_models
@@ -9,7 +8,6 @@ from voice_mode.tools.whisper.model_remove import whisper_model_remove
 from voice_mode.tools.whisper.model_benchmark import whisper_model_benchmark
 
 __all__ = [
-    'whisper_install',
     'whisper_uninstall', 
     'whisper_model_install',
     'whisper_models',

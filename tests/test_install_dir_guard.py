@@ -1,6 +1,6 @@
 """The whisper/kokoro installers only ever delete, reset or clean their own checkout.
 
-- The MCP tools take no ``install_dir``; only the CLI (a human) can pass one.
+- There are no install MCP tools; only the CLI (a human) runs an installer.
 - Before ``rmtree``, ``git reset --hard`` or ``git clean -fd`` the installer
   checks the directory is the top level of a git checkout whose origin is the
   expected upstream. Anything else is refused and left untouched.
@@ -13,17 +13,18 @@ real so the "enclosing repo survives" check is a real one.
 """
 
 import asyncio
+import json
 import os
 import platform
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 import voice_mode.tools.kokoro.install as kokoro_mod
 import voice_mode.tools.whisper.install as whisper_mod
-from voice_mode.server import mcp
 from voice_mode.utils.coerce import coerce_bool
 from voice_mode.utils.services.checkout_guard import (
     KOKORO_UPSTREAMS,
@@ -120,10 +121,44 @@ def _ran(blocked, word):
 
 # --- the MCP surface -------------------------------------------------------
 
-@pytest.mark.parametrize("tool", ["kokoro_install", "whisper_install"])
-def test_mcp_tool_schema_has_no_install_dir(tool):
-    t = asyncio.run(mcp.get_tool(tool))
-    assert "install_dir" not in t.parameters["properties"]
+_REMOVED_TOOLS = {"kokoro_install", "whisper_install"}
+
+_LIST_TOOLS = """
+import asyncio, json
+from voice_mode.server import mcp
+print(json.dumps(sorted(t.name for t in asyncio.run(mcp.list_tools()))))
+"""
+
+
+def _registered_tools(**env):
+    """Tool names a fresh MCP server registers under the given tool env."""
+    clean = {k: v for k, v in os.environ.items()
+             if k not in ("VOICEMODE_TOOLS", "VOICEMODE_TOOLS_ENABLED",
+                          "VOICEMODE_TOOLS_DISABLED")}
+    out = _real_run([sys.executable, "-c", _LIST_TOOLS], capture_output=True,
+                    text=True, env={**clean, **env}, timeout=120)
+    assert out.returncode == 0, out.stderr
+    return set(json.loads(out.stdout.strip().splitlines()[-1]))
+
+
+@pytest.mark.parametrize("env", [
+    pytest.param({}, id="default"),
+    # Blacklist mode loads every tool module not excluded, install.py included.
+    pytest.param({"VOICEMODE_TOOLS_DISABLED": "statistics"}, id="blacklist"),
+    # Even asked for by name, they register nothing.
+    pytest.param({"VOICEMODE_TOOLS_ENABLED": "converse,kokoro_install,whisper_install"},
+                 id="whitelist-by-name"),
+])
+def test_mcp_server_registers_no_install_tools(env):
+    tools = _registered_tools(**env)
+    assert "converse" in tools
+    assert not (tools & _REMOVED_TOOLS), tools & _REMOVED_TOOLS
+
+
+def test_blacklist_mode_still_loads_other_service_tools():
+    """The check above is not vacuous: blacklist mode does load subdir tools."""
+    tools = _registered_tools(VOICEMODE_TOOLS_DISABLED="statistics")
+    assert {"kokoro_uninstall", "whisper_uninstall"} <= tools
 
 
 # --- force_reinstall outside our checkout ----------------------------------

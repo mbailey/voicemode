@@ -1,4 +1,4 @@
-"""Installation tool for kokoro-fastapi TTS service."""
+"""Installer for kokoro-fastapi TTS service (used by the CLI)."""
 
 import os
 import sys
@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Dict, Any, Optional, Union
 import asyncio
 
-from voice_mode.server import mcp
 from voice_mode.config import SERVICE_AUTO_ENABLE
 from voice_mode.utils.version_helpers import (
     get_git_tags, get_latest_stable_tag, get_current_version,
@@ -94,57 +93,6 @@ async def update_kokoro_service_files(
     return result
 
 
-@mcp.tool()
-async def kokoro_install(
-    models_dir: Optional[str] = None,
-    port: Union[int, str] = 8880,
-    auto_start: Union[bool, str] = True,
-    install_models: Union[bool, str] = True,
-    force_reinstall: Union[bool, str] = False,
-    auto_enable: Optional[Union[bool, str]] = None,
-    version: str = "latest",
-    skip_deps: Union[bool, str] = False
-) -> Dict[str, Any]:
-    """
-    Install and setup ai-cora/Kokoro-FastAPI TTS service using the simple 3-step approach.
-
-    1. Clones the repository to ~/.voicemode/services/kokoro
-    2. Uses the appropriate start script (start-gpu_mac.sh on macOS)
-    3. Installs a launchagent on macOS for automatic startup
-
-    Note: voicemode installs from a fork of remsky/Kokoro-FastAPI because the
-    upstream has been unmaintained since 2026-01-04 (no commits, no PR review,
-    134 open issues). The fork tracks upstream master with one critical patch
-    cherry-picked from upstream PR #448: a fix for OGG/Opus tail truncation
-    that causes the last 1-2 seconds of audio to be silently dropped.
-
-    Args:
-        models_dir: Directory for Kokoro models (default: ~/.voicemode/kokoro-models) - not currently used
-        port: Port to configure for the service (default: 8880)
-        auto_start: Start the service after installation (ignored on macOS, uses launchd instead)
-        install_models: Download Kokoro models (not used - handled by start script)
-        force_reinstall: Force reinstallation even if already installed
-        auto_enable: Enable service after install. If None, uses VOICEMODE_SERVICE_AUTO_ENABLE config.
-        version: Version to install (default: "latest" for latest stable release)
-        skip_deps: Skip dependency checks (for advanced users, default: False)
-
-    Returns:
-        Installation status with service configuration details
-    """
-    # The install directory is not a tool parameter: the installer deletes and
-    # git-resets it, so only a human at the CLI may choose another one.
-    return await install_kokoro(
-        models_dir=models_dir,
-        port=port,
-        auto_start=auto_start,
-        install_models=install_models,
-        force_reinstall=force_reinstall,
-        auto_enable=auto_enable,
-        version=version,
-        skip_deps=skip_deps,
-    )
-
-
 async def install_kokoro(
     install_dir: Optional[str] = None,
     models_dir: Optional[str] = None,
@@ -156,13 +104,13 @@ async def install_kokoro(
     version: str = "latest",
     skip_deps: Union[bool, str] = False
 ) -> Dict[str, Any]:
-    """Install kokoro-fastapi: the body of the ``kokoro_install`` tool.
+    """Install kokoro-fastapi (``voicemode service install kokoro``).
 
     ``install_dir`` (default ~/.voicemode/services/kokoro) is for the CLI's
     ``--install-dir``. Whatever it is, it is only deleted or git-reset when it
     is the top level of a Kokoro-FastAPI checkout (``check_own_checkout``).
     """
-    # MCP clients may send bools as strings, and "false" is truthy.
+    # Callers may pass bools as strings, and "false" is truthy.
     auto_start = bool(coerce_bool(auto_start, default=True))
     install_models = bool(coerce_bool(install_models, default=True))
     force_reinstall = bool(coerce_bool(force_reinstall, default=False))

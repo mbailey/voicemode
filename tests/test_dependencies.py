@@ -361,8 +361,8 @@ class TestCheckCommandInterpreter:
 class TestBrewInstallTimeout:
     """Brew's install timeout: 600s everywhere, 1800s only on Fedora Atomic.
 
-    On macOS brew can run inside the MCP server (whisper_install), where a hung
-    install blocks every voice tool until it times out (VM-2649).
+    Elsewhere a hung install should give up inside ten minutes, never half an
+    hour (VM-2649).
     """
 
     @patch('voice_mode.utils.dependencies.package_managers.subprocess.run')

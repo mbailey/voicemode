@@ -38,9 +38,8 @@ RPM_TO_BREW = {
 #
 # Everywhere, brew now gets the 600s apt and dnf already had. Only on Fedora
 # Atomic (OstreeBrewManager), where Homebrew is the sole install path and the
-# heavy formulae land, does it get 1800s. On macOS this call can run inside
-# the MCP server (whisper_install), where a hung brew blocks every voice tool
-# until it times out: that must never be half an hour.
+# heavy formulae land, does it get 1800s. Elsewhere a hung brew should give
+# up inside ten minutes, never half an hour.
 BREW_INSTALL_TIMEOUT = 600
 OSTREE_BREW_INSTALL_TIMEOUT = 1800
 

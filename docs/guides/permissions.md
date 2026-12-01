@@ -61,7 +61,9 @@ Voice conversations plus service management:
 
 ### Level 3: All VoiceMode Tools
 
-Everything except installation (for power users):
+Everything except removing services (for power users). There are no install
+tools to deny: Whisper and Kokoro are installed with the CLI
+(`voicemode service install whisper`, `voicemode service install kokoro`).
 
 ```json
 {
@@ -70,9 +72,7 @@ Everything except installation (for power users):
       "mcp__voicemode__*"
     ],
     "deny": [
-      "mcp__voicemode__whisper_install",
       "mcp__voicemode__whisper_uninstall",
-      "mcp__voicemode__kokoro_install",
       "mcp__voicemode__kokoro_uninstall"
     ]
   }
@@ -177,8 +177,8 @@ Or delete the permissions block entirely.
 
 These tools always prompt (not included in recommendations):
 
-- `whisper_install` / `whisper_uninstall` - Downloads and compiles software
-- `kokoro_install` / `kokoro_uninstall` - Downloads and installs Python packages
+- `whisper_uninstall` - Removes the Whisper service
+- `kokoro_uninstall` - Removes the Kokoro service
 - `whisper_model_install` - Downloads large model files (100MB-3GB)
 
 ### Privacy

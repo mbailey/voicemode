@@ -79,14 +79,14 @@ class TestToolFiltering:
         """Test VOICEMODE_TOOLS_DISABLED blacklist mode."""
         from voice_mode.tools import determine_tools_to_load, get_all_available_tools
 
-        os.environ['VOICEMODE_TOOLS_DISABLED'] = "kokoro_install,whisper_install"
+        os.environ['VOICEMODE_TOOLS_DISABLED'] = "kokoro_uninstall,whisper_uninstall"
 
         tools, mode = determine_tools_to_load()
         all_tools = get_all_available_tools()
 
         assert "blacklist mode" in mode
-        assert "kokoro_install" not in tools
-        assert "whisper_install" not in tools
+        assert "kokoro_uninstall" not in tools
+        assert "whisper_uninstall" not in tools
         assert "converse" in tools  # Other tools should be present
         assert len(tools) == len(all_tools) - 2  # All tools minus the excluded ones
 
@@ -161,9 +161,9 @@ class TestToolFiltering:
 
             # Test subdirectory tool (formerly service tool)
             mock_import.reset_mock()
-            result = load_tool("kokoro_install")
+            result = load_tool("kokoro_uninstall")
             assert result is True
-            mock_import.assert_called_with(".kokoro.install", package="voice_mode.tools")
+            mock_import.assert_called_with(".kokoro.uninstall", package="voice_mode.tools")
 
     def test_empty_tools_enabled(self):
         """Test that empty VOICEMODE_TOOLS_ENABLED loads nothing."""
@@ -209,7 +209,7 @@ class TestCLIArguments:
     def test_cli_tools_disabled(self):
         """Test --tools-disabled CLI argument."""
         result = subprocess.run(
-            [sys.executable, "-m", "voice_mode", "--tools-disabled", "kokoro_install", "--help"],
+            [sys.executable, "-m", "voice_mode", "--tools-disabled", "kokoro_uninstall", "--help"],
             capture_output=True,
             text=True,
             env={**os.environ, 'PYTHONPATH': str(Path(__file__).parent.parent)}
@@ -248,11 +248,11 @@ print(','.join(sorted(tools_to_load)))
         """Test that tools are excluded when running as subprocess."""
         test_script = '''
 import os
-os.environ['VOICEMODE_TOOLS_DISABLED'] = 'kokoro_install,whisper_install'
+os.environ['VOICEMODE_TOOLS_DISABLED'] = 'kokoro_uninstall,whisper_uninstall'
 import voice_mode.tools
 from voice_mode.tools import tools_to_load
 # Check that disabled tools are not in the loaded set
-disabled = {'kokoro_install', 'whisper_install'}
+disabled = {'kokoro_uninstall', 'whisper_uninstall'}
 loaded = voice_mode.tools.tools_to_load
 assert not (disabled & loaded), f"Disabled tools found: {disabled & loaded}"
 print("SUCCESS")

@@ -655,7 +655,7 @@ def service_install(service_name, force, model, use_gpu):
     """
     if service_name == 'whisper':
         from voice_mode.tools.whisper.install import install_whisper
-        # whisper_install accepts model and use_gpu, but this command previously
+        # install_whisper accepts model and use_gpu, but this command previously
         # passed neither -- so --no-gpu, which the CUDA error message tells the
         # user to run, did not exist, and the standalone installer's
         # `service install whisper --model X` was an unknown option.
