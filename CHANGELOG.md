@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [9.2.1] - 2026-12-01
+
 ### Fixed
 
 - A project-local .voicemode.env may now set only voice and pacing keys (VOICEMODE_VOICES, VOICEMODE_TTS_SPEED and 8 more); any other key in it is ignored with one stderr line naming the file and key. Set connection, credential, tool and path keys in ~/.voicemode/voicemode.env or the environment. (VM-2676)
+- This includes pronunciation rules: `VOICEMODE_PRONOUNCE*` in a project-local .voicemode.env worked before and is now ignored; move them to ~/.voicemode/voicemode.env or the environment, where they work as before. (VM-2676)
 
 ## [9.2.0] - 2026-11-28
 
