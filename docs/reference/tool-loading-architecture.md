@@ -28,7 +28,7 @@ voice_mode/tools/
 ### Naming Conventions
 
 - **Regular tools**: `{tool_name}.py` → loaded as `{tool_name}` (e.g. `converse.py` → `converse`)
-- **Service tools**: `services/{service}/{tool}.py` → loaded as `{service}_{tool}` (e.g. `services/whisper/install.py` → `whisper_install`)
+- **Service tools**: `services/{service}/{tool}.py` → loaded as `{service}_{tool}` (e.g. `whisper/uninstall.py` → `whisper_uninstall`)
 - **Excluded patterns**: `__init__.py`, `_*.py`, `*_helpers.py`, `types.py`
 
 ## Discovery Mechanism
@@ -165,19 +165,19 @@ Service tools are organized by service:
 ```
 services/
 ├── whisper/
-│   ├── install.py       # whisper_install
+│   ├── install.py       # CLI installer only: registers no MCP tool
 │   ├── uninstall.py     # whisper_uninstall
 │   ├── model_active.py  # whisper_model_active
 │   └── helpers.py       # Shared utilities (not loaded)
 └── kokoro/
-    ├── install.py       # kokoro_install
+    ├── install.py       # CLI installer only: registers no MCP tool
     └── uninstall.py     # kokoro_uninstall
 ```
 
 ### Naming Convention
 
 Service tools follow the pattern `{service}_{action}`:
-- `whisper_install` - Install Whisper service
+- `whisper_uninstall` - Uninstall Whisper service
 - `kokoro_status` - Check Kokoro service status
 
 ## Performance Considerations

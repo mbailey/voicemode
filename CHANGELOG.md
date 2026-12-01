@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- Removed the unused `whisper_install` and `kokoro_install` MCP tools; install with the CLI (`voicemode service install whisper`, `voicemode service install kokoro`). (VM-2689)
+
 ## [9.2.1] - 2026-12-01
 
 ### Fixed

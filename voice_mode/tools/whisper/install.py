@@ -1,4 +1,4 @@
-"""Installation tool for whisper.cpp"""
+"""Installer for whisper.cpp (used by the CLI)."""
 
 import os
 import re
@@ -17,7 +17,6 @@ except ImportError:
     # Python < 3.9 fallback
     from importlib_resources import files
 
-from voice_mode.server import mcp
 from voice_mode.config import SERVICE_AUTO_ENABLE, DEFAULT_WHISPER_MODEL
 from voice_mode.utils.services.whisper_helpers import download_whisper_model
 from voice_mode.utils.version_helpers import (
@@ -343,53 +342,6 @@ exec "$SERVER_BIN" \\
     return result
 
 
-@mcp.tool()
-async def whisper_install(
-    model: str = DEFAULT_WHISPER_MODEL,
-    no_model: Union[bool, str] = False,
-    use_gpu: Optional[Union[bool, str]] = None,
-    force_reinstall: Union[bool, str] = False,
-    auto_enable: Optional[Union[bool, str]] = None,
-    version: str = "latest",
-    skip_core_ml: Union[bool, str] = False,
-    skip_deps: Union[bool, str] = False
-) -> Dict[str, Any]:
-    """
-    Install whisper.cpp with automatic system detection and configuration.
-
-    Supports macOS (with Metal) and Linux (with CUDA if available).
-    On Apple Silicon Macs, automatically downloads pre-built Core ML models
-    for 2-3x better performance (no Python dependencies or Xcode required!).
-
-    Args:
-        model: Whisper model to download (tiny, base, small, medium, large-v2, large-v3, etc.)
-               Default is base for good balance of speed and accuracy (142MB).
-               On Apple Silicon, also downloads pre-built Core ML model.
-        no_model: Skip model download entirely (default: False)
-        use_gpu: Enable GPU support if available (default: auto-detect)
-        force_reinstall: Force reinstallation even if already installed
-        auto_enable: Enable service after install. If None, uses VOICEMODE_SERVICE_AUTO_ENABLE config.
-        version: Version to install (default: "latest" for latest stable release)
-        skip_core_ml: Skip Core ML model download on Apple Silicon (default: False)
-        skip_deps: Skip dependency checks (for advanced users, default: False)
-
-    Returns:
-        Installation status with paths and configuration details
-    """
-    # The install directory is not a tool parameter: the installer deletes and
-    # git-resets it, so only a human at the CLI may choose another one.
-    return await install_whisper(
-        model=model,
-        no_model=no_model,
-        use_gpu=use_gpu,
-        force_reinstall=force_reinstall,
-        auto_enable=auto_enable,
-        version=version,
-        skip_core_ml=skip_core_ml,
-        skip_deps=skip_deps,
-    )
-
-
 async def install_whisper(
     install_dir: Optional[str] = None,
     model: str = DEFAULT_WHISPER_MODEL,
@@ -401,13 +353,13 @@ async def install_whisper(
     skip_core_ml: Union[bool, str] = False,
     skip_deps: Union[bool, str] = False
 ) -> Dict[str, Any]:
-    """Install whisper.cpp: the body of the ``whisper_install`` tool.
+    """Install whisper.cpp (``voicemode service install whisper``).
 
     ``install_dir`` (default ~/.voicemode/services/whisper) is for the CLI's
     ``--install-dir``. Whatever it is, it is only deleted or git-reset when it
     is the top level of a whisper.cpp checkout (``check_own_checkout``).
     """
-    # MCP clients may send bools as strings, and "false" is truthy.
+    # Callers may pass bools as strings, and "false" is truthy.
     no_model = bool(coerce_bool(no_model, default=False))
     use_gpu = coerce_bool(use_gpu)  # None (or unrecognised): auto-detect
     force_reinstall = bool(coerce_bool(force_reinstall, default=False))

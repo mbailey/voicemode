@@ -47,8 +47,9 @@ Tools are the primary interface for voice interactions:
 - Implements silence detection and VAD
 - Uses local microphone for audio capture
 
-**Service tools**: Installation and management
-- `whisper_install`, `kokoro_install`
+**Service tools**: Management (installation is the CLI's:
+`voicemode service install whisper|kokoro`)
+- `whisper_uninstall`, `kokoro_uninstall`
 - Service start/stop/status operations
 - Model and configuration management
 

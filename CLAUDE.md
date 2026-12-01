@@ -118,7 +118,7 @@ Monitor: https://github.com/mbailey/voicemode/actions
    - **service.py**: Unified service management for Whisper/Kokoro
    - **providers.py**: Provider discovery and registry management
    - **devices.py**: Audio device detection and management
-   - Services subdirectory contains install/uninstall tools for Whisper and Kokoro
+   - `whisper/` and `kokoro/` hold the service tools (uninstall, models); their installers are CLI-only (`voicemode service install whisper|kokoro`)
    - See [Tool Loading Architecture](docs/reference/tool-loading-architecture.md) for internal details
 
 3. **Provider System (`voice_mode/providers.py`)**
@@ -143,7 +143,7 @@ The project supports multiple voice service backends:
 - **Whisper.cpp**: Local speech-to-text service
 - **Kokoro**: Local text-to-speech with multiple voices
 
-Services can be installed and managed through MCP tools, with automatic service discovery and health checking.
+Services are installed with the CLI (`voicemode service install <service>`) and managed through MCP tools, with automatic service discovery and health checking.
 
 ### Key Design Patterns
 

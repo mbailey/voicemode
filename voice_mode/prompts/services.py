@@ -15,7 +15,7 @@ def whisper_prompt(action: str = "status") -> str:
     # Check if user wants to install
     install_keywords = ["install", "setup", "configure", "download", "get"]
     if action.lower() in install_keywords or any(keyword in action.lower() for keyword in install_keywords):
-        return "The user wants to install Whisper. Use the whisper_install tool to install the Whisper STT service."
+        return "The user wants to install Whisper. Install the Whisper STT service from the command line: `voicemode service install whisper`."
     
     if action not in valid_actions:
         return f"Invalid action '{action}'. Use one of: {', '.join(valid_actions)}"
@@ -35,7 +35,7 @@ def kokoro_prompt(action: str = "status") -> str:
     # Check if user wants to install
     install_keywords = ["install", "setup", "configure", "download", "get"]
     if action.lower() in install_keywords or any(keyword in action.lower() for keyword in install_keywords):
-        return "The user wants to install Kokoro. Use the kokoro_install tool to install the Kokoro TTS service."
+        return "The user wants to install Kokoro. Install the Kokoro TTS service from the command line: `voicemode service install kokoro`."
     
     if action not in valid_actions:
         return f"Invalid action '{action}'. Use one of: {', '.join(valid_actions)}"
