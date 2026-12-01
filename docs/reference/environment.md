@@ -8,7 +8,7 @@ Environment variables are processed in this order (highest to lowest priority):
 1. Command-line environment (`OPENAI_API_KEY=xxx voicemode`)
 2. MCP host configuration
 3. Shell environment variables
-4. Project `.voicemode.env` file
+4. Project `.voicemode.env` file (voice and pacing keys only; see [Project Configuration](#project-configuration))
 5. User `~/.voicemode/voicemode.env` file
 6. Built-in defaults
 
@@ -268,11 +268,32 @@ export VOICEMODE_DEBUG=false
 ```
 
 ### Project Configuration
-Create `.voicemode.env` in project root:
+Create `.voicemode.env` (or `.voicemode/voicemode.env`) in project root, one
+`KEY=value` per line:
 ```bash
-export VOICEMODE_VOICES="onyx"
-export VOICEMODE_TTS_SPEED=0.9
+VOICEMODE_VOICES=onyx
+VOICEMODE_TTS_SPEED=0.9
 ```
+
+A project file may set only these keys:
+
+```
+VOICEMODE_VOICES
+VOICEMODE_TTS_SPEED
+VOICEMODE_AUDIO_FEEDBACK
+VOICEMODE_SOUNDFONTS_ENABLED
+VOICEMODE_CHIME_LEADING_SILENCE
+VOICEMODE_CHIME_TRAILING_SILENCE
+VOICEMODE_TTS_TRAILING_SILENCE
+VOICEMODE_METRICS_LEVEL
+VOICEMODE_SKIP_TTS
+VOICEMODE_DEFAULT_LISTEN_DURATION
+```
+
+Any other key in a project file is ignored, with one line on stderr naming
+the file and the key (never the value). Set it in the environment or in
+`~/.voicemode/voicemode.env` instead. See
+[What a project file can set](../guides/configuration.md#what-a-project-file-can-set).
 
 ## MCP Host Configuration
 

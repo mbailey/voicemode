@@ -71,9 +71,17 @@ Provider selection priority:
 Multi-layered configuration system (`config.py`):
 
 1. **Environment Variables**: Highest priority
-2. **Project Config**: `.voicemode.env` in working directory
-3. **User Config**: `~/.voicemode/voicemode.env`
+2. **Project Config**: `.voicemode.env` or `.voicemode/voicemode.env`, the
+   first found walking up from the working directory. It may set only the
+   voice and pacing keys in `PROJECT_ENV_ALLOWED_KEYS`; any other key is
+   ignored and reported once on stderr (file and key, never the value)
+3. **User Config**: `~/.voicemode/voicemode.env`, which may set any key
 4. **Defaults**: Built-in sensible defaults
+
+A project file comes from whatever directory the MCP host started in, so it
+cannot choose where VoiceMode connects, what credentials it sends, which tools
+it enables or where it writes. See
+[What a project file can set](../guides/configuration.md#what-a-project-file-can-set).
 
 ### Resources
 

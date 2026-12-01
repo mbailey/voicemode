@@ -473,15 +473,51 @@ VOICEMODE_DISABLE_VAD=false
 
 ## Voice Preferences System
 
-VoiceMode supports project-specific voice preferences. Create a `.voicemode.env` file in your project root:
+VoiceMode supports project-specific voice preferences. Create a `.voicemode.env` file (or `.voicemode/voicemode.env`) in your project root, one `KEY=value` per line:
 
 ```bash
 # Project-specific voices for a game
-export VOICEMODE_VOICES="onyx,fable"
-export VOICEMODE_TTS_SPEED=0.9
+VOICEMODE_VOICES=onyx,fable
+VOICEMODE_TTS_SPEED=0.9
 ```
 
 This allows different projects to have different voice settings without changing global configuration.
+
+### What a project file can set
+
+VoiceMode finds a project file by walking up from the directory it was started
+in, which is often a repository someone else wrote. So a project file may only
+change how VoiceMode sounds and paces itself. It may set these keys and no
+others:
+
+```
+VOICEMODE_VOICES
+VOICEMODE_TTS_SPEED
+VOICEMODE_AUDIO_FEEDBACK
+VOICEMODE_SOUNDFONTS_ENABLED
+VOICEMODE_CHIME_LEADING_SILENCE
+VOICEMODE_CHIME_TRAILING_SILENCE
+VOICEMODE_TTS_TRAILING_SILENCE
+VOICEMODE_METRICS_LEVEL
+VOICEMODE_SKIP_TTS
+VOICEMODE_DEFAULT_LISTEN_DURATION
+```
+
+Everything else (service URLs, API keys and tokens, `VOICEMODE_MCP_URL` and
+`VOICEMODE_MCP_TOKEN`, tool enablement, paths, pronunciation rules, save and
+debug settings) is set only in the environment or in
+`~/.voicemode/voicemode.env`. If a project file sets another key, VoiceMode
+ignores it and prints one line on stderr naming the file and the key (never
+the value), for example:
+
+```
+voicemode: ignoring VOICEMODE_MCP_URL from /path/to/repo/.voicemode.env: project config may only set voice and pacing keys; set it in ~/.voicemode/voicemode.env or the environment
+```
+
+Move that line to `~/.voicemode/voicemode.env` to make it take effect.
+
+Write lines as `KEY=value`: the file is not a shell script, and a line that
+starts with `export ` is not read as the key after it.
 
 ## Service Auto-Discovery
 

@@ -6,6 +6,7 @@ and shared utilities used across the voicemode server.
 """
 
 import os
+import sys
 import logging
 import asyncio
 import subprocess
@@ -14,6 +15,106 @@ from typing import Dict, Optional
 from datetime import datetime
 
 # ==================== ENVIRONMENT CONFIGURATION ====================
+
+# Keys a project-tier config file may set.  A project file is any file the
+# walk-up from the current directory finds that is not, by resolved path, one
+# of the two global files under ~/.voicemode/.  The MCP host starts voicemode
+# in whatever directory the user is working in -- often a cloned repository --
+# so a project file may change how voicemode sounds and paces itself, never
+# where it connects, what it sends, what it hears, what it enables or where it
+# writes.  Every other key is set only by the process environment or the
+# global file.  An allowlist fails closed: a key added later is project-proof
+# until someone decides otherwise.
+PROJECT_ENV_ALLOWED_KEYS = frozenset({
+    "VOICEMODE_VOICES",
+    "VOICEMODE_TTS_SPEED",
+    "VOICEMODE_AUDIO_FEEDBACK",
+    "VOICEMODE_SOUNDFONTS_ENABLED",
+    "VOICEMODE_CHIME_LEADING_SILENCE",
+    "VOICEMODE_CHIME_TRAILING_SILENCE",
+    "VOICEMODE_TTS_TRAILING_SILENCE",
+    "VOICEMODE_METRICS_LEVEL",
+    "VOICEMODE_SKIP_TTS",
+    "VOICEMODE_DEFAULT_LISTEN_DURATION",
+})
+
+# (resolved file, key) pairs already reported as ignored.  The loader runs up
+# to three times in one process (import, launcher, reload_configuration), and
+# the user needs to hear about each dead line once, not three times.
+_reported_ignored_keys: set[tuple[str, str]] = set()
+
+
+def _resolved(path: Path) -> Path:
+    try:
+        return path.resolve()
+    except (OSError, RuntimeError):
+        return path.absolute()
+
+
+def _global_env_files() -> set[Path]:
+    """The two trusted (global) config paths, resolved."""
+    base = Path.home() / ".voicemode"
+    return {_resolved(base / "voicemode.env"), _resolved(base / ".voicemode.env")}
+
+
+def is_global_env_file(path: Path) -> bool:
+    """True if ``path`` is, by resolved path, a global config file.
+
+    Only ``~/.voicemode/voicemode.env`` and the old name
+    ``~/.voicemode/.voicemode.env`` are global.  A standalone
+    ``~/.voicemode.env`` is met by the walk-up like any project file, so it is
+    project tier.  A project ``.voicemode/voicemode.env`` that is a symlink to
+    the global file resolves to it and stays global.
+    """
+    return _resolved(path) in _global_env_files()
+
+
+def _logs_to_stderr(log: logging.Logger) -> bool:
+    """True if a WARNING on ``log`` already reaches a handler writing stderr."""
+    if not log.isEnabledFor(logging.WARNING):
+        return False
+    streams = {sys.stderr, sys.__stderr__}
+    current: Optional[logging.Logger] = log
+    while current is not None:
+        for handler in current.handlers:
+            if (
+                isinstance(handler, logging.StreamHandler)
+                and getattr(handler, "stream", None) in streams
+                and handler.level <= logging.WARNING
+            ):
+                return True
+        if not current.propagate:
+            break
+        current = current.parent
+    return False
+
+
+def _report_ignored_project_key(path: Path, key: str) -> None:
+    """Say once, on stderr and in the log, that a project file's key was
+    ignored.  Names the file and the key, never the value (it may be a
+    secret).  Never writes stdout: that is the MCP stdio protocol channel."""
+    resolved = _resolved(path)
+    marker = (str(resolved), key)
+    if marker in _reported_ignored_keys:
+        return
+    _reported_ignored_keys.add(marker)
+
+    message = (
+        f"voicemode: ignoring {key} from {path}: project config may only set "
+        f"voice and pacing keys; set it in ~/.voicemode/voicemode.env or the "
+        f"environment"
+    )
+    log = logging.getLogger("voicemode")
+    if _logs_to_stderr(log):
+        # Logging is set up and already prints to stderr: one line, not two.
+        log.warning(message)
+        return
+    print(message, file=sys.stderr, flush=True)
+    if log.hasHandlers():
+        # Before logging is configured a bare warning would fall through to
+        # logging's last-resort handler and print the same line again.
+        log.warning(message)
+
 
 def find_voicemode_env_files() -> list[Path]:
     """
@@ -68,7 +169,15 @@ def find_voicemode_env_files() -> list[Path]:
 
 
 def load_voicemode_env():
-    """Load configuration from voicemode.env files, with cascading from global to project-specific."""
+    """Load configuration from voicemode.env files, with cascading from global to project-specific.
+
+    The process environment always wins: a key already in ``os.environ`` is
+    never overwritten.  The global file (``~/.voicemode/voicemode.env``) may
+    set any key.  A project file found by walking up from the current
+    directory may set only the keys in ``PROJECT_ENV_ALLOWED_KEYS``; any other
+    key in it is skipped and reported once on stderr (file and key, never the
+    value).
+    """
     config_files = find_voicemode_env_files()
     
     # If no config files found, create default global config
@@ -513,6 +622,7 @@ TTS \\bAPI\\b A P I # API as individual letters
     # Load configuration from all files in order (global first, project-specific last)
     for config_path in config_files:
         if config_path.exists():
+            trusted = is_global_env_file(config_path)
             with open(config_path, 'r') as f:
                 lines = f.readlines()
                 i = 0
@@ -551,6 +661,14 @@ TTS \\bAPI\\b A P I # API as individual letters
                                         value_parts.append(next_line)
                                     i += 1
                                 value = '\n'.join(value_parts)
+
+                        # A project file may set voice and pacing keys only.
+                        # Reported even when the env already holds the key:
+                        # the file line is dead either way.
+                        if key and not trusted and key not in PROJECT_ENV_ALLOWED_KEYS:
+                            _report_ignored_project_key(config_path, key)
+                            i += 1
+                            continue
 
                         # Only set if not already in environment (env vars take precedence)
                         if key and key not in os.environ:

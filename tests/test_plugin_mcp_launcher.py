@@ -46,12 +46,20 @@ def _executable_code(src: str) -> str:
 @pytest.fixture
 def isolated_env(tmp_path, monkeypatch):
     """HOME + cwd in a temp dir so voicemode.env discovery is deterministic,
-    and VOICEMODE_MCP_URL/_TOKEN start unset."""
-    monkeypatch.setenv("HOME", str(tmp_path))
+    and VOICEMODE_MCP_URL/_TOKEN start unset.
+
+    Returns the home directory: conftest's autouse ``isolate_home_directory``
+    points ``Path.home()`` (what the loader reads) at ``tmp_path / "home"``,
+    so HOME is set to match.  cwd is ``tmp_path``, outside home, so a file
+    written under the returned home is met as the GLOBAL
+    ``~/.voicemode/voicemode.env`` and never by the project walk-up.
+    """
+    home = Path.home()
+    monkeypatch.setenv("HOME", str(home))
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("VOICEMODE_MCP_URL", raising=False)
     monkeypatch.delenv("VOICEMODE_MCP_TOKEN", raising=False)
-    return tmp_path
+    return home
 
 
 def _trap_branches(monkeypatch):
