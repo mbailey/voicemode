@@ -119,7 +119,7 @@ The model copies what it hears. Garbage in, garbage out.
 - **Conversational delivery** — natural prosody outperforms read-aloud.
 - **WAV preferred**, but anything FFmpeg can decode works.
 
-For deeper guidance on ranking samples (mlx-whisper word-timestamp ranker, `ffmpeg loudnorm` recipes), see the [impressions reference](../../.claude/skills/voicemode/references/impressions.md) of the VoiceMode skill and the companion [voice-lab](https://github.com/mbailey/voice-lab) repo.
+For deeper guidance on ranking samples (mlx-whisper word-timestamp ranker, `ffmpeg loudnorm` recipes), see the [impressions reference](https://github.com/mbailey/voicemode/blob/master/.claude/skills/voicemode/references/impressions.md) of the VoiceMode skill and the companion [voice-lab](https://github.com/mbailey/voice-lab) repo.
 
 ## Footguns
 
@@ -198,5 +198,5 @@ mlx-audio exposes an OpenAI-compatible `/v1/audio/speech` endpoint with two extr
 
 ## See also
 
-- [Impressions reference](../../.claude/skills/voicemode/references/impressions.md) — the VoiceMode skill's agent-facing page: adding voices, clip requirements, model quants, remote mlx-audio, troubleshooting (folded from the former `impressions` skill, VM-2442).
+- [Impressions reference](https://github.com/mbailey/voicemode/blob/master/.claude/skills/voicemode/references/impressions.md) — the VoiceMode skill's agent-facing page: adding voices, clip requirements, model quants, remote mlx-audio, troubleshooting (folded from the former `impressions` skill, VM-2442).
 - [voice-lab](https://github.com/mbailey/voice-lab) — companion repo for curating reference clips and personas.

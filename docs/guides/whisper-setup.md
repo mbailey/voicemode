@@ -171,7 +171,7 @@ Key options:
 - `--model`: Path to model file
 - `--host`: Server host (default: 127.0.0.1)
 - `--port`: Server port (VoiceMode expects 2022)
-- `--inference-path`: OpenAI-compatible endpoint path
+- `--inference-path`: OpenAI-compatible endpoint path (required for VoiceMode: without it whisper-server serves only `/inference`, and VoiceMode's STT calls `/v1/audio/transcriptions`)
 - `--threads`: Number of threads for processing (auto-detected by VoiceMode)
 - `--processors`: Number of parallel processors
 - `--convert`: Convert audio to required format automatically (required for VoiceMode)

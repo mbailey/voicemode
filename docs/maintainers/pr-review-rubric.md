@@ -126,5 +126,5 @@ Closing a contribution is a relationship, not a delete. Every close gets:
 
 ---
 
-See also: [CONTRIBUTING.md](../../CONTRIBUTING.md) (contributor setup, tests,
+See also: [CONTRIBUTING.md](https://github.com/mbailey/voicemode/blob/master/CONTRIBUTING.md) (contributor setup, tests,
 code style) · [docs/concepts/architecture.md](../concepts/architecture.md).
