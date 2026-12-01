@@ -41,9 +41,17 @@ _BLOCKED_GIT = {"clone", "fetch", "pull", "push", "ls-remote"}
 
 
 def _git(cwd, *args):
+    # Hermetic: no global/system config, and GIT_CONFIG_COUNT=0 drops any
+    # env-injected GIT_CONFIG_KEY_n/VALUE_n (agent seats export e.g.
+    # tag.gpgsign=true, which makes a lightweight `git tag` exit 128).
     return _real_run(
         ["git", *args], cwd=cwd, check=True, capture_output=True, text=True,
-        env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"},
+        env={
+            **os.environ,
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_COUNT": "0",
+        },
     )
 
 
@@ -296,3 +304,21 @@ def test_whisper_service_file_has_no_unreplaced_placeholder(system, monkeypatch,
     assert not re.search(r"\{[A-Z_]+\}", content), content
     assert str(install_dir / "bin" / "start-whisper-server.sh") in content
     assert (install_dir / "bin" / "start-whisper-server.sh").exists()
+
+
+def test_git_helper_ignores_env_injected_config(tmp_path, monkeypatch):
+    """VM-2680: env-injected git config (GIT_CONFIG_COUNT/KEY_n/VALUE_n) must not
+    reach the helper; with tag.gpgsign=true a lightweight tag would exit 128."""
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "tag.gpgsign")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "true")
+    repo = _make_repo(tmp_path / "r", tag=TEST_VERSION)
+
+    got = _real_run(["git", "config", "--get", "tag.gpgsign"], cwd=repo,
+                    capture_output=True, text=True,
+                    env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull,
+                         "GIT_CONFIG_NOSYSTEM": "1"})
+    assert got.stdout.strip() == "true"  # the injection is live in the env
+    with pytest.raises(subprocess.CalledProcessError):
+        _git(repo, "config", "--get", "tag.gpgsign")  # but _git does not see it
+    assert _git(repo, "tag", "--list").stdout.split() == [TEST_VERSION]
