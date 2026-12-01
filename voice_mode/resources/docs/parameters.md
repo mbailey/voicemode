@@ -53,9 +53,6 @@ short, so raising it for a stated reason is safe.
 - Complex questions, where a pause mid-answer is expected: 2-3 seconds
 - Open-ended prompts: 3-5 seconds
 
-### timeout (DEPRECATED)
-Use `listen_duration_max` instead. Only applies to LiveKit transport.
-
 ## Voice & TTS Parameters
 
 ### voice
@@ -326,24 +323,6 @@ instead of confabulating one.
 
 **Default:** Uses `VOICEMODE_TIME_IN_RESPONSE` env var, mirrors the
 `metrics_level`/`skip_tts` per-call-override-of-config-default pattern.
-
-## Transport Parameters
-
-### transport
-**Type:** "auto" | "local" | "livekit" (default: "auto")
-Transport method selection.
-
-**Options:**
-- `auto` - Try LiveKit first, fallback to local
-- `local` - Direct microphone access
-- `livekit` - Room-based communication
-
-### room_name
-**Type:** string (optional)
-LiveKit room name.
-
-**Only for:** livekit transport
-**Default:** Auto-discovered if empty
 
 ## Endpoint Requirements
 

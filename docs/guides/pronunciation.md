@@ -50,13 +50,36 @@ DIRECTION pattern replacement # description
 
 #### Replacement
 - Plain text replacement
-- Use `$1` or `\1` to reference capture groups
+- Use `\1` (or `\g<1>`) to reference capture groups. `$1` is **not**
+  supported: Python's `re.sub` speaks it literally ("16GB" becomes
+  "$1 gigabytes"). Use `\g<1>` when the reference is directly followed by a
+  digit, since `\10` means group 10.
 - Quote replacements containing spaces
 
 #### Description
-- Everything after `#` is treated as a comment
+- Everything after the first `#` on the line is treated as a comment
 - Helps document why the rule exists
 - Not processed by the system
+
+!!! warning "A `#` cannot appear inside a pattern or replacement"
+    The parser splits each line at its **first** `#`, before it looks at
+    quotes. A `#` inside a quoted replacement, or inside a pattern, therefore
+    cuts the rule short, and the rule is skipped with a warning in the log:
+
+    ```bash
+    TTS \bCsharp\b "C sharp # lang" # Parse error: No closing quotation
+    TTS \bC#\b "C sharp"             # Need at least 3 fields ... got 2
+    ```
+
+    In a **pattern**, write the hash as `\x23`, which the regex engine reads as
+    a literal `#`:
+
+    ```bash
+    TTS \bC\x23(?!\w) "C sharp" # "I write C# daily" -> "I write C sharp daily"
+    ```
+
+    A **replacement** has no such escape (`re.sub` rejects `\x23` there), so a
+    rule cannot speak a `#` today.
 
 ## Examples
 
@@ -90,8 +113,8 @@ TTS \bSSH\b "S S H" # Secure Shell
 
 ```bash
 # Network speeds with capture groups
-TTS \b(\d+(?:\.\d+)?)\s*GbE\b "$1 gigabit ethernet" # e.g., "2.5GbE"
-TTS \b(\d+)\s*GB\b "$1 gigabytes" # Storage
+TTS \b(\d+(?:\.\d+)?)\s*GbE\b "\1 gigabit ethernet" # e.g., "2.5GbE"
+TTS \b(\d+)\s*GB\b "\1 gigabytes" # Storage
 ```
 
 ### STT Corrections
@@ -183,7 +206,7 @@ Capture parts of the pattern and reuse them:
 
 ```bash
 # Capture the number and preserve it
-TTS \b(\d+)\s*GB\b "$1 gigabytes"
+TTS \b(\d+)\s*GB\b "\1 gigabytes"
 # "16GB" becomes "16 gigabytes"
 ```
 

@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Removed the unused `whisper_install` and `kokoro_install` MCP tools; install with the CLI (`voicemode service install whisper`, `voicemode service install kokoro`). (VM-2689)
 
+### Fixed
+
+- The pronunciation guide taught `$1` for capture groups, which is spoken literally ("16GB" became "$1 gigabytes"); it now teaches `\1` / `\g<1>`, and says that a `#` cannot appear inside a rule's pattern or replacement. (VM-2717)
+- The `voicemode://docs/parameters` reference no longer lists the `transport`, `room_name` and `timeout` parameters, which `converse` has not taken since LiveKit was removed. (VM-2717)
+- The `whisper://models` resource, with no models installed, now points at `voicemode service install whisper` instead of the removed `install_whisper_cpp` tool. (VM-2717)
+
 ## [9.2.1] - 2026-12-01
 
 ### Fixed

@@ -185,7 +185,6 @@ These tools always prompt (not included in recommendations):
 
 - Audio is processed locally by Whisper (speech-to-text)
 - No audio is sent to external servers unless you configure OpenAI as a provider
-- See [Privacy documentation](../reference/privacy.md) for details
 
 ## Project vs Global Settings
 
@@ -201,4 +200,4 @@ Settings merge: global → project → local (local wins).
 
 - [Getting Started](../tutorials/getting-started.md) - Installation guide
 - [Configuration](configuration.md) - VoiceMode settings
-- [Troubleshooting](../reference/troubleshooting.md) - Common issues
+- [Troubleshooting](../troubleshooting/index.md) - Common issues

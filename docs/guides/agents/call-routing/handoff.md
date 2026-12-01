@@ -285,7 +285,7 @@ export VOICEMODE_VOICES=af_alloy,alloy
 
 1. **Multiple agents speaking**: Only one should have converse active
 2. **Check for competing calls**: Search output for "converse" calls
-3. **Use The Conch**: See [multi-agent coordination](./coordination.md)
+3. **Use The Conch**: See [multi-agent coordination](../../configuration.md#multi-agent-voice)
 
 ### User Can't Hear New Agent
 
@@ -312,7 +312,7 @@ export VOICEMODE_VOICES=af_alloy,alloy
 
 - **[Call Routing Overview](./README.md)**: All routing patterns
 - **[Voice Proxy](./proxy.md)**: Relay for agents without voice
-- **[Multi-Agent Coordination](./coordination.md)**: The Conch lock system (planned)
-- **[Call Waiting](./call-waiting.md)**: Handling multiple waiting agents (planned)
-- **[Voicemail](./voicemail.md)**: Async message passing (planned)
+- **[Multi-Agent Coordination](../../configuration.md#multi-agent-voice)**: The Conch lock system
+- **Call Waiting**: Handling multiple waiting agents (planned)
+- **Voicemail**: Async message passing (planned)
 

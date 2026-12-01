@@ -68,7 +68,7 @@ async def list_whisper_models() -> str:
         
         # Add recommendations based on available models
         if not models:
-            data["recommendation"] = "No models installed. Run 'install_whisper_cpp' tool to install models."
+            data["recommendation"] = "No models installed. Run 'voicemode service install whisper' to install whisper.cpp with a model."
         elif current_model not in [m["name"] for m in models]:
             data["recommendation"] = f"Configured model '{current_model}' not found. Available models: {', '.join(m['name'] for m in models)}"
         

@@ -94,7 +94,6 @@ This recovery technique allows you to retrieve the transcription without asking 
 
 ### Audio Device Problems
 - **Microphone Access** - Permissions and detection (coming soon)
-- **WSL2 Audio** - Windows Subsystem for Linux (coming soon)
 - **macOS Permissions** - Privacy settings (coming soon)
 
 ## Getting Debug Information
