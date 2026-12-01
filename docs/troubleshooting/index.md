@@ -90,7 +90,6 @@ This recovery technique allows you to retrieve the transcription without asking 
 - **Provider Selection** - Failover and discovery (coming soon)
 - **Whisper Problems** - Local STT service (coming soon)
 - **Kokoro Problems** - Local TTS service (coming soon)
-- **LiveKit Issues** - Room-based communication (coming soon)
 
 ### Audio Device Problems
 - **Microphone Access** - Permissions and detection (coming soon)
