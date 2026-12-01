@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - Removed the unused `whisper_install` and `kokoro_install` MCP tools; install with the CLI (`voicemode service install whisper`, `voicemode service install kokoro`). (VM-2689)
+- The Session Kit parts that VoiceMode carried but never used: the mouth (`voice_mode.mouth`), the ears' capture (`voice_mode.listen`) and waiter (`voice_mode.heard_wait`), with their tests and `VOICEMODE_MOUTH_*`, `VOICEMODE_LISTEN_*` and `VOICEMODE_SILERO_MODEL` settings. Nothing in VoiceMode imported them; they live in Session Kit. Also removed: `heard.saying()`/`heard.said()`, which only the mouth called. The heard log stays: `converse` still writes its turns there, and `voicemode exchanges tail --heard` and `voicemode claude hooks add heard` still read it, including the `saying`/`said` lines Session Kit writes. (VM-2705)
 
 ## [9.2.1] - 2026-12-01
 

@@ -2,11 +2,6 @@
 """heard - what VoiceMode hears (and says), one JSON line per partial, turn,
 event, saying or said.
 
-The mouth (``voice_mode.mouth``) writes its speech here too, mirroring the
-ears: ``saying`` at the first audio frame (like a partial), ``said`` when the
-playback ends (like a turn), so a partial of his between the two IS a
-barge-in, visible on one timeline.
-
 The log is ``$VOICEMODE_BASE_DIR/logs/conversations/heard_YYYY-MM-DD.jsonl``,
 a sibling of ``exchanges_YYYY-MM-DD.jsonl`` that rolls at the same local
 midnight (ambient-listen Q6). Append-only: a line is never edited or
@@ -236,16 +231,6 @@ def turn(text: str, *, detector: Optional[str] = None, **kw: Any) -> dict:
 def event(name: str, **kw: Any) -> dict:
     """An event line: listen-started, heartbeat, listen-stopped, wake-word ..."""
     return append(EVENT, event=name, **kw)
-
-
-def saying(text: str, *, utt: str, **kw: Any) -> dict:
-    """The mouth started playing ``text`` (``final: false``): the fast line."""
-    return append(SAYING, text=text, utt=utt, source=kw.pop("source", "mouth"), **kw)
-
-
-def said(*, utt: str, **kw: Any) -> dict:
-    """The mouth stopped: what played, and where it was cut (``final: true``)."""
-    return append(SAID, utt=utt, source=kw.pop("source", "mouth"), **kw)
 
 
 # --------------------------------------------------------------------------

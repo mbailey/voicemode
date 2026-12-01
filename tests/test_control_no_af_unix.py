@@ -159,7 +159,7 @@ class TestClientWithoutAfUnix:
 
 
 # --------------------------------------------------------------------------
-# The other AF_UNIX sites: dj (mpv IPC) and the mouth's call leg
+# The other AF_UNIX site: dj (mpv IPC)
 # --------------------------------------------------------------------------
 
 
@@ -171,12 +171,3 @@ class TestOtherSitesWithoutAfUnix:
         result = player.SocketBackend("/nonexistent/mpv.sock").send_command(["get_property", "pid"])
         assert result.success is False
         assert "Unix domain sockets" in result.error
-
-    def test_mouth_live_calls_is_empty_not_a_crash(self, monkeypatch):
-        from voice_mode.mouth import output
-
-        monkeypatch.setattr(output, "socket", _socket_without_af_unix())
-        monkeypatch.setenv("VOICEMODE_MOUTH_CALL_SOCKS", "/nonexistent/call-mouth.sock")
-        with pytest.raises(OSError, match="Unix domain sockets"):
-            output._ask("/nonexistent/call-mouth.sock", {"probe": True})
-        assert output.live_calls() == []
