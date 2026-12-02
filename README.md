@@ -185,6 +185,22 @@ environment.systemPackages = [
 
 </details>
 
+## Uninstall
+
+```bash
+voicemode uninstall --dry-run    # see what would be removed; nothing changes
+voicemode uninstall              # print the plan, then ask before removing
+```
+
+This removes VoiceMode's services, Claude Code hooks and MCP registration, and the
+`voice-mode` package. Models and your data are kept unless you add `--remove-models` or
+`--remove-all-data`. Voice clones are never removed. Installed the Claude Code plugin?
+Also run `claude plugin uninstall voicemode@voicemode`. Installed `voice-mode` with pipx or
+from source? Remove the package the way you installed it.
+
+See [Uninstalling VoiceMode](docs/reference/uninstall.md) for the full list of what it
+removes, keeps and leaves for you, and for Windows.
+
 ## Troubleshooting
 
 
@@ -209,6 +225,7 @@ export VOICEMODE_SAVE_AUDIO=true
 - [Configuration](docs/guides/configuration.md) - All environment variables
 - [Whisper Setup](docs/guides/whisper-setup.md) - Local speech-to-text
 - [Kokoro Setup](docs/guides/kokoro-setup.md) - Local text-to-speech
+- [Uninstall](docs/reference/uninstall.md) - What `voicemode uninstall` removes and keeps
 - [Development Setup](docs/tutorials/development-setup.md) - Contributing guide
 
 Full documentation: [voicemode.dev](https://voicemode.dev)
