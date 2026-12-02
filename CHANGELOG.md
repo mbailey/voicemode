@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Tools that remove services or write the global config are opt-in by name: `whisper_uninstall`, `kokoro_uninstall`, `whisper_model_install`, and `update_config` and `config_reload` (with `list_config_keys` and `show_config_files`) via `configuration_management`. `VOICEMODE_TOOLS_DISABLED` no longer loads them; to use one, name it in `VOICEMODE_TOOLS_ENABLED`, e.g. `VOICEMODE_TOOLS_ENABLED=converse,service,configuration_management`. (VM-2725)
+- Dependency updates: openai 2.44.0 to 3.57.0, twine 6.2.0 to 7.0.0, webrtcvad-wheels 2.0.14 to 2.0.14.post1, pymdown-extensions 11.0.1 to 12.3, pyyaml 6.0.3 to 6.0.4 (also in the installer), uv 0.13.8 to 0.13.10, certifi 2026.10.23 to 2026.11.20, httpx 0.28.1 to 0.29.0, and mkdocs-git-revision-date-localized-plugin 1.7.0 to 1.7.2 (#604, #605, #606, #607, #613, #614, VM-2765)
 
 ### Fixed
 
