@@ -1,6 +1,8 @@
 """Tests for pronunciation rules parsing."""
 
 import os
+import subprocess
+import sys
 import pytest
 from voice_mode.pronounce import parse_compact_rules, PronounceManager
 
@@ -38,6 +40,32 @@ def test_parse_with_quoted_replacement():
     assert len(rules['tts']) == 1
     assert rules['tts'][0].pattern == 'bag'
     assert rules['tts'][0].replacement == 'bag carrier'
+
+
+def test_parse_with_unquoted_multi_word_replacement():
+    """Test that an unquoted replacement keeps all of its words."""
+    rules = parse_compact_rules(r'TTS \bAPI\b A P I # API as individual letters')
+    assert len(rules['tts']) == 1
+    assert rules['tts'][0].pattern == r'\bAPI\b'
+    assert rules['tts'][0].replacement == 'A P I'
+    assert rules['tts'][0].description == 'API as individual letters'
+
+
+def test_default_config_rules(tmp_path):
+    """Test what the rules in a freshly generated voicemode.env do to a message."""
+    script = (
+        'import voice_mode.config\n'
+        'from voice_mode.pronounce import PronounceManager\n'
+        'print(PronounceManager().process_tts("The JSON API returns YAML."))\n'
+    )
+    env = {k: v for k, v in os.environ.items() if not k.startswith('VOICEMODE_')}
+    env.update(HOME=str(tmp_path), USERPROFILE=str(tmp_path))
+    result = subprocess.run(
+        [sys.executable, '-c', script], cwd=tmp_path, env=env,
+        capture_output=True, text=True, check=True,
+    )
+    assert (tmp_path / '.voicemode' / 'voicemode.env').exists()
+    assert result.stdout.strip() == 'The jason A P I returns yammel.'
 
 
 def test_parse_with_regex_pattern():
