@@ -24,7 +24,7 @@ dependencies = [
 
 def make_install(root: Path, venv=True, model=True) -> Path:
     root.mkdir(parents=True, exist_ok=True)
-    (root / "pyproject.toml").write_text(PYPROJECT)
+    (root / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8")
     if venv:
         (root / ".venv" / "Scripts").mkdir(parents=True)
         (root / ".venv" / "Scripts" / "python.exe").write_bytes(b"")
@@ -72,7 +72,7 @@ class TestSetupRuntime:
                            "-e", ".[cpu]", "--override", "overrides.txt"]
         assert cmds[2][:2] == [py, "docker/scripts/download_model.py"]
         assert all(c[1] == str(root) for c in calls)
-        assert (root / "overrides.txt").read_text().strip() == "misaki[en]==0.9.4"
+        assert (root / "overrides.txt").read_text(encoding="utf-8").strip() == "misaki[en]==0.9.4"
         env = calls[2][2]
         assert env["PYTHONPATH"] == f"{root};{root / 'api'}".replace(";", __import__("os").pathsep)
 

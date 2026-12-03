@@ -24,6 +24,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import requires_af_unix
 from voice_mode import control_socket
 from voice_mode.control_channel import (
     STATE_PAUSED,
@@ -32,6 +33,8 @@ from voice_mode.control_channel import (
     ControlState,
 )
 from voice_mode.control_socket import ControlSocketListener
+
+pytestmark = requires_af_unix
 
 
 # --------------------------------------------------------------------------

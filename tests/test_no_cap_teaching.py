@@ -363,7 +363,7 @@ def scan_for_cap_teaching(root: Path) -> List[Violation]:
     """Scan a tree for numeric listening-ceiling advice in teaching positions."""
     violations: List[Violation] = []
     for path in _iter_scannable_files(root):
-        rel = str(path.relative_to(root))
+        rel = path.relative_to(root).as_posix()
         text = path.read_text(encoding="utf-8", errors="replace")
         if path.suffix == _PY_SUFFIX:
             for literal, lineno in _python_string_literals(text):

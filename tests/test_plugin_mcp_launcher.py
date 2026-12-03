@@ -25,8 +25,8 @@ import voice_mode.mcp_launcher as launcher
 import voice_mode.mcp_bridge as bridge
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-LAUNCHER_SRC = (REPO_ROOT / "voice_mode" / "mcp_launcher.py").read_text()
-BRIDGE_SRC = (REPO_ROOT / "voice_mode" / "mcp_bridge.py").read_text()
+LAUNCHER_SRC = (REPO_ROOT / "voice_mode" / "mcp_launcher.py").read_text(encoding="utf-8")
+BRIDGE_SRC = (REPO_ROOT / "voice_mode" / "mcp_bridge.py").read_text(encoding="utf-8")
 
 
 def _executable_code(src: str) -> str:
@@ -117,7 +117,7 @@ class TestVoicemodeEnvPlacementFixed:
     def _write_env(self, home: Path, body: str):
         d = home / ".voicemode"
         d.mkdir(parents=True, exist_ok=True)
-        (d / "voicemode.env").write_text(body)
+        (d / "voicemode.env").write_text(body, encoding="utf-8")
 
     def test_url_in_voicemode_env_takes_effect(self, isolated_env, monkeypatch):
         self._write_env(

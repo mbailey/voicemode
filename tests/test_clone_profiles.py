@@ -70,7 +70,7 @@ def populated_voices(tmp_voicemode):
             },
         }
     }
-    tmp_voicemode["voices_json"].write_text(json.dumps(data, indent=2))
+    tmp_voicemode["voices_json"].write_text(json.dumps(data, indent=2), encoding="utf-8")
 
     # Create dummy audio files
     for name in ["alice", "bob"]:
@@ -94,12 +94,12 @@ class TestLoadVoicesJson:
         assert len(result["voices"]) == 2
 
     def test_invalid_json_returns_empty(self, tmp_voicemode):
-        tmp_voicemode["voices_json"].write_text("not valid json{{{")
+        tmp_voicemode["voices_json"].write_text("not valid json{{{", encoding="utf-8")
         result = _load_voices_json()
         assert result == {"voices": {}}
 
     def test_missing_voices_key(self, tmp_voicemode):
-        tmp_voicemode["voices_json"].write_text(json.dumps({"other": "data"}))
+        tmp_voicemode["voices_json"].write_text(json.dumps({"other": "data"}), encoding="utf-8")
         result = _load_voices_json()
         assert result == {"other": "data", "voices": {}}
 
@@ -110,7 +110,7 @@ class TestSaveVoicesJson:
     def test_saves_valid_json(self, tmp_voicemode):
         data = {"voices": {"test": {"ref_audio": "/tmp/test.wav", "ref_text": "hi"}}}
         _save_voices_json(data)
-        loaded = json.loads(tmp_voicemode["voices_json"].read_text())
+        loaded = json.loads(tmp_voicemode["voices_json"].read_text(encoding="utf-8"))
         assert loaded["voices"]["test"]["ref_text"] == "hi"
 
     def test_creates_parent_directory(self, tmp_path, monkeypatch):
@@ -121,7 +121,7 @@ class TestSaveVoicesJson:
 
     def test_file_ends_with_newline(self, tmp_voicemode):
         _save_voices_json({"voices": {}})
-        content = tmp_voicemode["voices_json"].read_text()
+        content = tmp_voicemode["voices_json"].read_text(encoding="utf-8")
         assert content.endswith("\n")
 
 
@@ -147,7 +147,7 @@ class TestCloneAdd:
         assert (tmp_voicemode["voices_dir"] / "testvoice" / "voice.md").exists()
 
         # Verify voices.json was updated
-        data = json.loads(tmp_voicemode["voices_json"].read_text())
+        data = json.loads(tmp_voicemode["voices_json"].read_text(encoding="utf-8"))
         assert "testvoice" in data["voices"]
         assert data["voices"]["testvoice"]["ref_text"] == "This is the transcript."
 
@@ -233,7 +233,7 @@ class TestCloneAdd:
             base_url="http://localhost:9999/v1",
         )
         assert result["success"] is True
-        data = json.loads(tmp_voicemode["voices_json"].read_text())
+        data = json.loads(tmp_voicemode["voices_json"].read_text(encoding="utf-8"))
         assert data["voices"]["custom"]["model"] == "custom-model"
         assert data["voices"]["custom"]["base_url"] == "http://localhost:9999/v1"
 
@@ -245,7 +245,7 @@ class TestCloneAdd:
             ref_text="test",
         )
         assert result["success"] is True
-        data = json.loads(tmp_voicemode["voices_json"].read_text())
+        data = json.loads(tmp_voicemode["voices_json"].read_text(encoding="utf-8"))
         # model and base_url should not be present when not explicitly set
         assert "model" not in data["voices"]["minimal"]
         assert "base_url" not in data["voices"]["minimal"]
@@ -300,7 +300,7 @@ class TestCloneRemove:
         assert result["name"] == "alice"
 
         # Verify removed from voices.json
-        data = json.loads(tmp_voicemode["voices_json"].read_text())
+        data = json.loads(tmp_voicemode["voices_json"].read_text(encoding="utf-8"))
         assert "alice" not in data["voices"]
         assert "bob" in data["voices"]  # Other profiles untouched
 
@@ -363,7 +363,7 @@ class TestCloneRemove:
                 }
             }
         }
-        tmp_voicemode["voices_json"].write_text(json.dumps(data))
+        tmp_voicemode["voices_json"].write_text(json.dumps(data), encoding="utf-8")
 
         result = await clone_remove("ghost", remove_audio=True)
         assert result["success"] is True

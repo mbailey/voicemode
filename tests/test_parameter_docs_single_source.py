@@ -197,7 +197,7 @@ def _is_a_copy_of_the_reference(text: str) -> bool:
 def find_duplicate_parameter_references(root: Path) -> List[str]:
     """Every file outside the single source that restates the parameter reference."""
     return [
-        str(path.relative_to(root))
+        path.relative_to(root).as_posix()
         for path in _iter_docs(root)
         if _is_a_copy_of_the_reference(path.read_text(encoding="utf-8", errors="replace"))
     ]

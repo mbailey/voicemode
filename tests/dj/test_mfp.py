@@ -122,7 +122,7 @@ class TestMfpService:
         """Test filtering to episodes with chapters."""
         # Create a chapter file for episode 49
         cue_file = tmp_path / "music_for_programming_49-julien_mier.cue"
-        cue_file.write_text("TRACK 01 AUDIO\n  INDEX 01 00:00:00\n")
+        cue_file.write_text("TRACK 01 AUDIO\n  INDEX 01 00:00:00\n", encoding="utf-8")
 
         # Clear cache to reload with chapter detection
         service._episodes_cache = None
@@ -209,7 +209,7 @@ class TestMfpService:
         """Test getting existing FFmeta chapters file."""
         # Create an FFmeta file
         ffmeta_file = tmp_path / "music_for_programming_49-julien_mier.ffmeta"
-        ffmeta_file.write_text(";FFMETADATA1\n")
+        ffmeta_file.write_text(";FFMETADATA1\n", encoding="utf-8")
 
         path = service.get_chapters_file(49)
 
@@ -223,7 +223,7 @@ class TestMfpService:
         cue_file.write_text('''TRACK 01 AUDIO
     TITLE "Test Track"
     INDEX 01 00:00:00
-''')
+''', encoding="utf-8")
 
         path = service.get_chapters_file(49)
 
@@ -231,7 +231,7 @@ class TestMfpService:
         assert path.suffix == ".ffmeta"
         assert path.exists()
         # Check content
-        content = path.read_text()
+        content = path.read_text(encoding="utf-8")
         assert ";FFMETADATA1" in content
 
     def test_sync_chapters(self, service, tmp_path):
@@ -271,7 +271,7 @@ class TestMfpService:
 
         # Modify a local file (simulate user edit)
         cue_file = tmp_path / "music_for_programming_49-julien_mier.cue"
-        cue_file.write_text("USER MODIFIED CONTENT")
+        cue_file.write_text("USER MODIFIED CONTENT", encoding="utf-8")
 
         # Sync with force - should backup user file and restore package version
         results = service.sync_chapters(force=True)
@@ -282,10 +282,10 @@ class TestMfpService:
         # User backup should exist
         backup_file = tmp_path / "music_for_programming_49-julien_mier.cue.user"
         assert backup_file.exists()
-        assert backup_file.read_text() == "USER MODIFIED CONTENT"
+        assert backup_file.read_text(encoding="utf-8") == "USER MODIFIED CONTENT"
 
         # Original should be restored from package
-        assert cue_file.read_text() != "USER MODIFIED CONTENT"
+        assert cue_file.read_text(encoding="utf-8") != "USER MODIFIED CONTENT"
 
     def test_refresh(self, service, mock_fetcher):
         """Test refresh forces new RSS fetch."""
@@ -431,7 +431,7 @@ class TestChapterDistribution:
         local_cue = tmp_path / "music_for_programming_49-julien_mier.cue"
         # Write content that produces a different hash than the package file
         old_content = "OLD VERSION - will be updated"
-        local_cue.write_text(old_content)
+        local_cue.write_text(old_content, encoding="utf-8")
         # Update the local checksum to match this file
         actual_hash = service._compute_file_sha256(local_cue)
         local_checksums["music_for_programming_49-julien_mier.cue"] = actual_hash
@@ -444,7 +444,7 @@ class TestChapterDistribution:
         assert results2.get("music_for_programming_49-julien_mier.cue") == "Updated"
 
         # Local file should now have package content (not old content)
-        assert local_cue.read_text() != old_content
+        assert local_cue.read_text(encoding="utf-8") != old_content
 
     def test_on_demand_copy_creates_both_files(self, service, tmp_path):
         """Test that on-demand copy creates both CUE and FFmeta files when available."""
@@ -513,7 +513,7 @@ class TestGitHubChapterFetching:
         assert result is not None
         assert result.suffix == ".ffmeta"
         assert result.exists()
-        assert result.read_text() == ffmeta_content
+        assert result.read_text(encoding="utf-8") == ffmeta_content
 
     def test_fetch_chapters_from_github_success_cue(self, service, tmp_path):
         """Test successful CUE fetch from GitHub (when FFmeta not available)."""
@@ -537,7 +537,7 @@ class TestGitHubChapterFetching:
         assert result is not None
         assert result.suffix == ".cue"
         assert result.exists()
-        assert result.read_text() == cue_content
+        assert result.read_text(encoding="utf-8") == cue_content
 
     def test_fetch_chapters_from_github_file_cached_locally(self, service, tmp_path):
         """Test that fetched file is cached in local cache directory."""
@@ -558,7 +558,7 @@ class TestGitHubChapterFetching:
         expected_path = tmp_path / f"{filename_base}.ffmeta"
         assert result == expected_path
         assert expected_path.exists()
-        assert expected_path.read_text() == ffmeta_content
+        assert expected_path.read_text(encoding="utf-8") == ffmeta_content
 
     def test_fetch_chapters_from_github_timeout_handling(self, service, tmp_path):
         """Test network timeout is handled gracefully."""
@@ -634,7 +634,7 @@ class TestGitHubChapterFetching:
 
         # Create existing local FFmeta file
         local_ffmeta = tmp_path / f"{filename_base}.ffmeta"
-        local_ffmeta.write_text(original_content)
+        local_ffmeta.write_text(original_content, encoding="utf-8")
 
         # Even if GitHub fetch would be called, it shouldn't be because local file exists
         def mock_urlopen(url, timeout=None):
@@ -645,7 +645,7 @@ class TestGitHubChapterFetching:
             result = service.get_chapters_file(49)
 
         assert result is not None
-        assert result.read_text() == original_content
+        assert result.read_text(encoding="utf-8") == original_content
 
     def test_get_chapters_file_uses_github_as_fallback(self, service, tmp_path, mock_fetcher):
         """Test that get_chapters_file uses GitHub when local and package files don't exist."""

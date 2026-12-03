@@ -17,7 +17,7 @@ def test_none_returns_none():
 
 def test_existing_file_path_is_read(tmp_path):
     f = tmp_path / "clip.txt"
-    f.write_text("  the quick brown fox  \n")
+    f.write_text("  the quick brown fox  \n", encoding="utf-8")
     assert resolve_ref_text(str(f)) == "the quick brown fox"
 
 

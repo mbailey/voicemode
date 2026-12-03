@@ -70,7 +70,7 @@ def test_startup_script_content():
 
     # Check Whisper startup script
     whisper_script = templates_dir / "start-whisper-server.sh"
-    content = whisper_script.read_text()
+    content = whisper_script.read_text(encoding="utf-8")
     assert "#!/usr/bin/env bash" in content
     assert "source" in content  # Sources voicemode.env
     assert "VOICEMODE_WHISPER_MODEL" in content  # Reads model config

@@ -24,7 +24,7 @@ VOICEMODE_DEBUG=false
                 del os.environ[key]
 
         # Manually load the config file (simulating the loader)
-        with open(config_file, 'r') as f:
+        with open(config_file, 'r', encoding="utf-8") as f:
             lines = f.readlines()
             i = 0
             while i < len(lines):
@@ -112,7 +112,7 @@ VOICEMODE_TEST="STT foo bar"
                 del os.environ[key]
 
         # Manually load the config file
-        with open(config_file, 'r') as f:
+        with open(config_file, 'r', encoding="utf-8") as f:
             lines = f.readlines()
             i = 0
             while i < len(lines):

@@ -56,7 +56,7 @@ def _write_entry(seq, session_id, *, pid=-1, expires=None, agent="other",
     }
     if extra:
         payload.update(extra)
-    path.write_text(json.dumps(payload))
+    path.write_text(json.dumps(payload), encoding="utf-8")
     return path
 
 
@@ -237,7 +237,7 @@ class TestCleanup:
             "session_id": "rz", "seq": 1, "agent": "remote", "project_path": None,
             "voice": None, "pid": None,
             "requested_at": datetime.now().isoformat(), "expires": zstr,
-        }))
+        }), encoding="utf-8")
         assert [e.session_id for e in ConchQueue.list()] == ["rz"]
 
     def test_legacy_mode_key_is_tolerated_and_discarded(self):
@@ -265,7 +265,7 @@ class TestCleanup:
     def test_corrupt_entry_is_removed(self):
         qdir = ConchQueue._queue_dir()
         qdir.mkdir(parents=True, exist_ok=True)
-        (qdir / "000001-broken.json").write_text("not json {{{")
+        (qdir / "000001-broken.json").write_text("not json {{{", encoding="utf-8")
         ConchQueue.register("good")
         assert [e.session_id for e in ConchQueue.list()] == ["good"]
 
@@ -355,13 +355,13 @@ class TestGrant:
     def test_grant_next_stamps_granted_at(self):
         ConchQueue.register("a")
         ConchQueue.grant_next()
-        grant_payload = json.loads(ConchQueue._grant_file().read_text())
+        grant_payload = json.loads(ConchQueue._grant_file().read_text(encoding="utf-8"))
         assert grant_payload.get("granted_at") is not None
 
     def test_grant_stamps_granted_at(self):
         ConchQueue.register("a")
         ConchQueue.grant("a")
-        grant_payload = json.loads(ConchQueue._grant_file().read_text())
+        grant_payload = json.loads(ConchQueue._grant_file().read_text(encoding="utf-8"))
         assert grant_payload.get("granted_at") is not None
 
 
@@ -376,7 +376,7 @@ class TestGrantTTLSafetyNet:
     def _backdate_grant(self, seconds):
         """Rewrite the on-disk grant with ``granted_at`` ``seconds`` in the past."""
         gf = ConchQueue._grant_file()
-        g = json.loads(gf.read_text())
+        g = json.loads(gf.read_text(encoding="utf-8"))
         g["granted_at"] = (datetime.now() - timedelta(seconds=seconds)).isoformat()
         ConchQueue._atomic_write_json(gf, g)
 
@@ -467,7 +467,7 @@ class TestGrantTTLSafetyNet:
         # -- the bonus gap this closes: "no timestamp" no longer means
         # "exempt forever".
         assert ConchQueue.granted_to() == "a"
-        grant_payload = json.loads(ConchQueue._grant_file().read_text())
+        grant_payload = json.loads(ConchQueue._grant_file().read_text(encoding="utf-8"))
         assert grant_payload.get("granted_at") is not None
 
         # Now that it carries a real stamp, ageing it past the TTL judges
@@ -494,7 +494,7 @@ class TestGrantTTLSafetyNet:
                 ConchQueue._grant_file(), {"session_id": "a", "seq": 1})  # no granted_at
 
             assert ConchQueue.granted_to() == "a"  # holder gate -> not wedged
-            grant_payload = json.loads(ConchQueue._grant_file().read_text())
+            grant_payload = json.loads(ConchQueue._grant_file().read_text(encoding="utf-8"))
             assert grant_payload.get("granted_at") is None  # gate ran first; no stamp write
         finally:
             holder.release()
@@ -539,7 +539,7 @@ class TestGrantTTLSafetyNet:
 
         holder.release()  # full release -> grant_next() honours the existing give
 
-        grant_payload = json.loads(ConchQueue._grant_file().read_text())
+        grant_payload = json.loads(ConchQueue._grant_file().read_text(encoding="utf-8"))
         granted_at = datetime.fromisoformat(grant_payload["granted_at"])
         assert (datetime.now() - granted_at).total_seconds() < 2  # freshly re-stamped
 
@@ -595,7 +595,7 @@ class TestGrantClaimTTLOverride:
     def _backdate_grant(self, seconds):
         """Rewrite the on-disk grant with ``granted_at`` ``seconds`` in the past."""
         gf = ConchQueue._grant_file()
-        g = json.loads(gf.read_text())
+        g = json.loads(gf.read_text(encoding="utf-8"))
         g["granted_at"] = (datetime.now() - timedelta(seconds=seconds)).isoformat()
         ConchQueue._atomic_write_json(gf, g)
 
@@ -606,7 +606,7 @@ class TestGrantClaimTTLOverride:
         monkeypatch.setattr("voice_mode.conch_queue._get_grant_ttl", lambda: 10.0)
         ConchQueue.register("a")
         assert ConchQueue.grant("a") is True
-        grant_payload = json.loads(ConchQueue._grant_file().read_text())
+        grant_payload = json.loads(ConchQueue._grant_file().read_text(encoding="utf-8"))
         assert "claim_ttl" not in grant_payload
 
         self._backdate_grant(11)  # past the 10s base TTL
@@ -615,7 +615,7 @@ class TestGrantClaimTTLOverride:
     def test_claim_ttl_is_persisted_on_the_grant_record(self):
         ConchQueue.register("a")
         assert ConchQueue.grant("a", claim_ttl=90.0) is True
-        grant_payload = json.loads(ConchQueue._grant_file().read_text())
+        grant_payload = json.loads(ConchQueue._grant_file().read_text(encoding="utf-8"))
         assert grant_payload.get("claim_ttl") == 90.0
 
     def test_claim_ttl_widens_the_window_past_the_base_ttl(self, monkeypatch):
@@ -647,7 +647,7 @@ class TestGrantClaimTTLOverride:
 
         holder.release()  # -> grant_next() honours the existing give, re-stamps
 
-        grant_payload = json.loads(ConchQueue._grant_file().read_text())
+        grant_payload = json.loads(ConchQueue._grant_file().read_text(encoding="utf-8"))
         assert grant_payload.get("claim_ttl") == 90.0
         granted_at = datetime.fromisoformat(grant_payload["granted_at"])
         assert (datetime.now() - granted_at).total_seconds() < 2  # freshly re-stamped
@@ -687,7 +687,7 @@ class TestGrantClaimTTLOverride:
         ConchQueue.register("remote-waiter", pid=None)
         assert ConchQueue.grant_next() is not None  # ordinary head-promotion
 
-        grant_payload = json.loads(ConchQueue._grant_file().read_text())
+        grant_payload = json.loads(ConchQueue._grant_file().read_text(encoding="utf-8"))
         assert grant_payload.get("claim_ttl") == 60.0  # max(10, 60)
 
         self._backdate_grant(30)  # past the 10s local TTL, within the 60s remote one
@@ -707,7 +707,7 @@ class TestGrantClaimTTLOverride:
         ConchQueue.register("local-waiter")  # defaults pid to this process
         assert ConchQueue.grant_next() is not None
 
-        grant_payload = json.loads(ConchQueue._grant_file().read_text())
+        grant_payload = json.loads(ConchQueue._grant_file().read_text(encoding="utf-8"))
         assert "claim_ttl" not in grant_payload
 
         self._backdate_grant(11)  # past the 10s base TTL
@@ -736,7 +736,7 @@ class TestGrantClaimTTLOverride:
         ConchQueue.register("remote-waiter", pid=None)
         assert ConchQueue.grant("remote-waiter") is True  # no explicit claim_ttl
 
-        grant_payload = json.loads(ConchQueue._grant_file().read_text())
+        grant_payload = json.loads(ConchQueue._grant_file().read_text(encoding="utf-8"))
         assert grant_payload.get("claim_ttl") == 60.0  # max(10, 60)
 
         self._backdate_grant(30)  # past the 10s local TTL, within the 60s remote one
@@ -758,7 +758,7 @@ class TestGrantClaimTTLOverride:
         ConchQueue.register("remote-waiter", pid=None)
         assert ConchQueue.grant("remote-waiter", claim_ttl=5.0) is True
 
-        grant_payload = json.loads(ConchQueue._grant_file().read_text())
+        grant_payload = json.loads(ConchQueue._grant_file().read_text(encoding="utf-8"))
         assert grant_payload.get("claim_ttl") == 5.0  # explicit value, not max(10, 60)
 
         self._backdate_grant(6)  # past the explicit 5s override
@@ -798,17 +798,17 @@ class TestRemoteClaimWindow:
         assert ConchQueue.grant(
             "summoned-local", claim_ttl=ConchQueue.remote_claim_window()
         ) is True
-        grant_payload = json.loads(ConchQueue._grant_file().read_text())
+        grant_payload = json.loads(ConchQueue._grant_file().read_text(encoding="utf-8"))
         assert grant_payload.get("claim_ttl") == 60.0
 
 
 class TestClaimWindowRemaining:
     def _backdate_grant(self, seconds):
         gf = ConchQueue._grant_file()
-        payload = json.loads(gf.read_text())
+        payload = json.loads(gf.read_text(encoding="utf-8"))
         past = datetime.now() - timedelta(seconds=seconds)
         payload["granted_at"] = past.isoformat()
-        gf.write_text(json.dumps(payload))
+        gf.write_text(json.dumps(payload), encoding="utf-8")
 
     def test_none_when_not_the_current_grantee(self):
         ConchQueue.register("a")

@@ -8,6 +8,7 @@ the file itself, and must still remove it on every exit path.
 import os
 import stat
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -75,7 +76,8 @@ async def test_temp_wav_is_created_securely_and_removed(mp3, isolated_tmp, monke
 
     assert result["success"] is True
     assert seen["existed"] is True
-    assert seen["mode"] == 0o600
+    if sys.platform != "win32":  # POSIX mode bits do not exist on Windows
+        assert seen["mode"] == 0o600
     assert "-y" in seen["cmd"], "ffmpeg must overwrite the pre-created temp file"
     assert Path(seen["cmd"][-1]).parent == isolated_tmp
     assert list(isolated_tmp.iterdir()) == []

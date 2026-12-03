@@ -394,7 +394,7 @@ class TestHooksAddCommand:
         # Verify file was written
         settings_file = temp_settings_dir / 'settings.json'
         assert settings_file.exists()
-        settings = json.loads(settings_file.read_text())
+        settings = json.loads(settings_file.read_text(encoding="utf-8"))
         assert 'hooks' in settings
         assert 'PreToolUse' in settings['hooks']
 
@@ -407,7 +407,7 @@ class TestHooksAddCommand:
         assert '+ PreToolUse' in result.output
 
         settings_file = temp_settings_dir / 'settings.json'
-        settings = json.loads(settings_file.read_text())
+        settings = json.loads(settings_file.read_text(encoding="utf-8"))
         assert 'PreToolUse' in settings['hooks']
         # Other hooks should not be present
         assert 'PostToolUse' not in settings['hooks']
@@ -426,7 +426,7 @@ class TestHooksAddCommand:
             assert 'already present' in result2.output
 
         settings_file = temp_settings_dir / 'settings.json'
-        settings = json.loads(settings_file.read_text())
+        settings = json.loads(settings_file.read_text(encoding="utf-8"))
         # Should still be only one entry
         assert len(settings['hooks']['PreToolUse']) == 1
 
@@ -463,7 +463,7 @@ class TestHooksRemoveCommand:
         assert '+ PostToolUse (removed)' in result.output
 
         settings_file = temp_settings_dir / 'settings.json'
-        settings = json.loads(settings_file.read_text())
+        settings = json.loads(settings_file.read_text(encoding="utf-8"))
         assert 'hooks' not in settings or not settings['hooks']
 
     def test_remove_single_hook(self, runner, temp_settings_dir):
@@ -479,7 +479,7 @@ class TestHooksRemoveCommand:
         assert '+ PreToolUse (removed)' in result.output
 
         settings_file = temp_settings_dir / 'settings.json'
-        settings = json.loads(settings_file.read_text())
+        settings = json.loads(settings_file.read_text(encoding="utf-8"))
         assert 'PreToolUse' not in settings['hooks']
         assert 'PostToolUse' in settings['hooks']  # Others remain
 
@@ -555,7 +555,7 @@ class TestInstallHookReceiver:
         assert os.access(expected, os.X_OK)
 
         # Verify it's a bash script
-        content = expected.read_text()
+        content = expected.read_text(encoding="utf-8")
         assert content.startswith('#!/usr/bin/env bash')
         assert 'voicemode-hook-receiver' in content
 
@@ -590,7 +590,7 @@ class TestGetInstalledHookNames:
                     {'hooks': [{'type': 'command', 'command': 'other-tool'}]}
                 ]
             }
-        }))
+        }), encoding="utf-8")
         installed = get_installed_hook_names('user')
         assert installed == set()
 
@@ -607,7 +607,7 @@ class TestGetInstalledHookNames:
                     {'hooks': [{'type': 'command', 'command': 'voicemode-hook-receiver || true'}]}
                 ]
             }
-        }))
+        }), encoding="utf-8")
         installed = get_installed_hook_names('user')
         assert installed == {'pre-tool-use', 'post-tool-use'}
 
@@ -631,7 +631,7 @@ class TestHookNameAddCompletion:
                     {'hooks': [{'type': 'command', 'command': 'voicemode-hook-receiver || true'}]}
                 ]
             }
-        }))
+        }), encoding="utf-8")
         ctx = MagicMock()
         ctx.params = {'scope': 'user'}
         completions = hook_name_add_completion(ctx, None, '')
@@ -681,7 +681,7 @@ class TestHookNameRemoveCompletion:
                     {'hooks': [{'type': 'command', 'command': 'voicemode-hook-receiver || true'}]}
                 ]
             }
-        }))
+        }), encoding="utf-8")
         ctx = MagicMock()
         ctx.params = {'scope': 'user'}
         completions = hook_name_remove_completion(ctx, None, '')
@@ -713,7 +713,7 @@ class TestHookNameRemoveCompletion:
                     {'hooks': [{'type': 'command', 'command': 'voicemode-hook-receiver || true'}]}
                 ]
             }
-        }))
+        }), encoding="utf-8")
         ctx = MagicMock()
         ctx.params = {'scope': 'user'}
         completions = hook_name_remove_completion(ctx, None, 'p')

@@ -113,7 +113,7 @@ class TestUtilities:
         # Test absolute paths
         test_paths = [
             Path.home() / "voice-mode_recordings",
-            Path("/tmp/test-audio.wav"),
+            Path(tempfile.gettempdir()) / "test-audio.wav",
             Path.cwd() / "test.mp3"
         ]
         

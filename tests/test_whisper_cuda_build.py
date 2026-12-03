@@ -13,7 +13,7 @@ import voice_mode.tools.whisper.install as w
 
 def _exe(path):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text('#!/bin/sh\n')
+    path.write_text('#!/bin/sh\n', encoding="utf-8")
     path.chmod(0o755)
     return str(path)
 

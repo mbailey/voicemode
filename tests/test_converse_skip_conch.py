@@ -105,7 +105,7 @@ class TestConverseSkipConch:
             "acquired": datetime.now().isoformat(),
             "expires": None,
         }
-        Conch.LOCK_FILE.write_text(json.dumps(planted))
+        Conch.LOCK_FILE.write_text(json.dumps(planted), encoding="utf-8")
 
         with patch.object(Conch, "try_acquire", return_value=False), \
              patch(
@@ -121,7 +121,7 @@ class TestConverseSkipConch:
         assert Conch.LOCK_FILE.exists(), (
             "skip_conch=True must not unlink another agent's lock file"
         )
-        survivor = json.loads(Conch.LOCK_FILE.read_text())
+        survivor = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert survivor == planted, (
             f"Other agent's lock file mutated: {survivor!r} != {planted!r}"
         )

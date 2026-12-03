@@ -9,6 +9,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from tests.conftest import skip_on_windows
+
 import voice_mode.credential_store as cred_mod
 from voice_mode.credential_store import (
     KEYRING_SERVICE,
@@ -54,6 +56,7 @@ class TestPlaintextStore:
         store.save(SAMPLE_CREDENTIALS)
         assert temp_credentials_dir.exists()
 
+    @skip_on_windows("POSIX permission bits (0600) do not exist on Windows; os.chmod only toggles read-only")
     def test_save_sets_permissions(self, temp_credentials_dir):
         store = PlaintextStore()
         store.save(SAMPLE_CREDENTIALS)
@@ -74,7 +77,7 @@ class TestPlaintextStore:
     def test_load_returns_none_for_invalid_json(self, temp_credentials_dir):
         cred_file = temp_credentials_dir / "credentials"
         temp_credentials_dir.mkdir(parents=True, exist_ok=True)
-        cred_file.write_text("not-json{{{")
+        cred_file.write_text("not-json{{{", encoding="utf-8")
         store = PlaintextStore()
         assert store.load() is None
 
@@ -323,7 +326,7 @@ class TestMigration:
     def test_migrates_plaintext_to_keyring(self, temp_credentials_dir):
         """Plaintext credentials are moved to keyring and file renamed."""
         cred_file = temp_credentials_dir / "credentials"
-        cred_file.write_text(json.dumps(SAMPLE_CREDENTIALS))
+        cred_file.write_text(json.dumps(SAMPLE_CREDENTIALS), encoding="utf-8")
 
         keyring_storage = {}
 
@@ -345,7 +348,7 @@ class TestMigration:
     def test_no_migration_when_keyring_has_data(self, temp_credentials_dir):
         """Skip migration if keyring already has credentials."""
         cred_file = temp_credentials_dir / "credentials"
-        cred_file.write_text(json.dumps(SAMPLE_CREDENTIALS))
+        cred_file.write_text(json.dumps(SAMPLE_CREDENTIALS), encoding="utf-8")
 
         mock_kr = MagicMock()
         mock_kr.get_password.return_value = json.dumps(SAMPLE_CREDENTIALS)

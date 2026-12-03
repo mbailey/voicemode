@@ -85,7 +85,7 @@ class TestAutofocusOff:
         af = tmp_voicemode_dir["autofocus"]
         result = _run(af.autofocus, ["off", "--config"])
         assert result.exit_code == 0
-        contents = tmp_voicemode_dir["env_file"].read_text()
+        contents = tmp_voicemode_dir["env_file"].read_text(encoding="utf-8")
         assert "VOICEMODE_AUTO_FOCUS_PANE=false" in contents
 
 
@@ -115,7 +115,7 @@ class TestAutofocusOn:
         af = tmp_voicemode_dir["autofocus"]
         result = _run(af.autofocus, ["on", "--config"])
         assert result.exit_code == 0
-        contents = tmp_voicemode_dir["env_file"].read_text()
+        contents = tmp_voicemode_dir["env_file"].read_text(encoding="utf-8")
         assert "VOICEMODE_AUTO_FOCUS_PANE=true" in contents
 
 
@@ -133,7 +133,7 @@ class TestAutofocusStatus:
         af = tmp_voicemode_dir["autofocus"]
         env = tmp_voicemode_dir["env_file"]
         env.parent.mkdir(parents=True, exist_ok=True)
-        env.write_text("VOICEMODE_AUTO_FOCUS_PANE=true\n")
+        env.write_text("VOICEMODE_AUTO_FOCUS_PANE=true\n", encoding="utf-8")
 
         result = _run(af.autofocus, ["status"])
         assert result.exit_code == 0
@@ -155,7 +155,7 @@ class TestAutofocusStatus:
         af = tmp_voicemode_dir["autofocus"]
         env = tmp_voicemode_dir["env_file"]
         env.parent.mkdir(parents=True, exist_ok=True)
-        env.write_text("VOICEMODE_AUTO_FOCUS_PANE=true\n")
+        env.write_text("VOICEMODE_AUTO_FOCUS_PANE=true\n", encoding="utf-8")
         tmp_voicemode_dir["sentinel"].parent.mkdir(parents=True, exist_ok=True)
         tmp_voicemode_dir["sentinel"].touch()
 

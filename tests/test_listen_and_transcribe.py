@@ -93,7 +93,8 @@ class TestListenAndTranscribe:
         async def _stt(*_a, **_k):
             return {"text": "where is my bag", "provider": "whisper-local"}
 
-        with patch.dict(os.environ, {"VOICEMODE_PRONOUNCE": "STT bag carrier"}), \
+        with patch.dict(os.environ, {"VOICEMODE_PRONOUNCE": "STT bag carrier",
+                                "VOICEMODE_PRONUNCIATION_ENABLED": "true"}), \
              patch("voice_mode.pronounce._manager", None), \
              patch("voice_mode.tools.converse.play_audio_feedback", new=_noop_feedback), \
              patch("voice_mode.tools.converse.record_audio_with_silence_detection", new=_record), \

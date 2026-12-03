@@ -19,10 +19,21 @@ from unittest.mock import patch
 import pytest
 from click.testing import CliRunner
 
+from tests.conftest import skip_on_windows
+
 # Warm the lazy import now, before the no-subprocess fixture is armed.
 import voice_mode.tools.service  # noqa: F401
 from voice_mode.cli_commands import claude as claude_mod
 from voice_mode.cli_commands import uninstall as un
+
+# `voicemode uninstall` refuses native Windows (see ``refusal``), so its plan,
+# data-policy and removal logic is only meaningful for the POSIX layouts it
+# targets. These tests drive it with a simulated Darwin/Linux Context but real
+# host paths, so on Windows the plan strings and filesystem results differ
+# (backslash separators, no chmod/symlink semantics). The Windows refusal
+# itself stays covered below.
+_uninstall_posix_only = skip_on_windows(
+    "uninstall refuses native Windows; plan/removal logic is POSIX-layout only")
 
 UID = 502
 
@@ -93,7 +104,7 @@ class FakeRunner:
 
 def write(p: Path, text: str = "x") -> Path:
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text)
+    p.write_text(text, encoding="utf-8")
     return p
 
 
@@ -232,6 +243,7 @@ def home(tmp_path):
 # Plan (pure)
 # ---------------------------------------------------------------------------
 
+@_uninstall_posix_only
 def test_full_footprint_plan_darwin(home):
     seed_footprint(home)
     ctx = make_ctx(home)
@@ -275,6 +287,7 @@ def test_empty_home_nothing_to_do(home):
                                  "kokoro-models", "audio", "logs", "credentials", "mouth",
                                  "state.json", "voicemode.env"}, set()),
 ])
+@_uninstall_posix_only
 def test_data_policy_per_flags(home, flags, removed, kept):
     seed_footprint(home)
     plan = un.build_plan(make_ctx(home), **flags)
@@ -299,6 +312,7 @@ def test_q1_policy_is_one_constant():
     assert un.SERVICE_INSTALL_CLASS == un.MODELS       # the foreman's build, option (b)
 
 
+@_uninstall_posix_only
 def test_kept_models_show_size(home):
     seed_footprint(home)
     plan = un.build_plan(make_ctx(home))
@@ -399,6 +413,7 @@ def test_base_set_by_project_config_is_report_only(home):
     assert any(str(base / "audio") in line for line in plan.report)
 
 
+@_uninstall_posix_only
 def test_base_home_lists_no_unknowns_and_says_why(home):
     """A BASE that fails R3 (here HOME itself) is skipped with one reason line;
     whatever else lives there is never listed as VoiceMode's kept data."""
@@ -422,6 +437,7 @@ def test_base_home_lists_no_unknowns_and_says_why(home):
     assert "~/Documents" not in out
 
 
+@_uninstall_posix_only
 def test_credentials_report_names_the_real_file(home):
     base = home / "data" / "voicemode"
     write(base / "credentials", "token")
@@ -434,6 +450,7 @@ def test_credentials_report_names_the_real_file(home):
     ({"remove_models": True}, "is kept"),
     ({"remove_all_data": True}, "is removed (--remove-all-data)"),
 ])
+@_uninstall_posix_only
 def test_credentials_report_says_what_the_plan_does(home, flags, fate):
     """The Connect line never says 'kept' for a file the plan removes."""
     seed_footprint(home)
@@ -448,6 +465,7 @@ def test_credentials_report_says_what_the_plan_does(home, flags, fate):
     assert ("is kept" in un.render(plan, dry_run=True)) is (not removed)
 
 
+@_uninstall_posix_only
 def test_credentials_in_a_report_only_base_stay_kept_under_remove_all_data(home):
     base = home / "Documents" / "stuff"           # not named voicemode: report-only
     write(base / "credentials", "token")
@@ -713,6 +731,7 @@ def test_claude_config_dir_outside_home_report_only(home, tmp_path):
     assert any("CLAUDE_CONFIG_DIR is outside" in l for l in plan.report)
 
 
+@_uninstall_posix_only
 def test_claude_config_dir_inside_home_used(home):
     cfg = home / ".claude-alt"
     write(cfg / ".claude.json", json.dumps({"mcpServers": {"voice-mcp": {}}}))
@@ -721,6 +740,7 @@ def test_claude_config_dir_inside_home_used(home):
     assert plan.mcp == ["voice-mcp"]
 
 
+@_uninstall_posix_only
 def test_mcp_steps_are_user_scoped_and_local_scope_reported(home):
     seed_footprint(home)
     runner = FakeRunner(home)
@@ -774,7 +794,7 @@ def test_hooks_removed_per_handler(home):
     ctx = make_ctx(home)
     plan = un.build_plan(ctx)
     un.execute(plan, ctx, echo=lambda s: None)
-    doc = json.loads((home / ".claude/settings.json").read_text())
+    doc = json.loads((home / ".claude/settings.json").read_text(encoding="utf-8"))
     assert doc["theme"] == "dark"
     assert doc["hooks"] == {
         "Stop": [{"matcher": "", "hooks": [FOREIGN_HOOK]}],
@@ -782,6 +802,7 @@ def test_hooks_removed_per_handler(home):
     }
 
 
+@_uninstall_posix_only
 def test_symlinked_settings_inside_home_edited_at_target(home):
     target = write(home / "dotfiles/claude/settings.json", json.dumps(settings_doc()))
     target.chmod(0o640)
@@ -794,7 +815,7 @@ def test_symlinked_settings_inside_home_edited_at_target(home):
     un.execute(plan, ctx, echo=lambda s: None)
     assert link.is_symlink()
     assert target.stat().st_mode & 0o777 == 0o640
-    doc = json.loads(target.read_text())
+    doc = json.loads(target.read_text(encoding="utf-8"))
     assert "PostToolUse" not in doc["hooks"] and doc["theme"] == "dark"
 
 
@@ -831,6 +852,7 @@ READ_ONLY = (("launchctl", "print"), ("systemctl", "--user", "show"), ("uv", "to
 
 
 @pytest.mark.parametrize("system", ["Darwin", "Linux"])
+@_uninstall_posix_only
 def test_dry_run_changes_nothing(home, system):
     seed_footprint(home, system)
     runner = FakeRunner(home)
@@ -869,6 +891,7 @@ def _expected_removed(plan, before: dict) -> set[str]:
 
 @pytest.mark.parametrize("system", ["Darwin", "Linux"])
 @pytest.mark.parametrize("flags", [{}, {"remove_models": True}, {"remove_all_data": True}])
+@_uninstall_posix_only
 def test_real_run_removes_exactly_the_plan(home, system, flags):
     seed_footprint(home, system)
     write(home / ".voicemode/soundfonts/real.sf2", "sf")
@@ -900,6 +923,7 @@ def test_real_run_removes_exactly_the_plan(home, system, flags):
     assert runner.argvs()[-1] == ["uv", "tool", "uninstall", "voice-mode"]
 
 
+@_uninstall_posix_only
 def test_ordering_units_before_files_package_last(home, monkeypatch):
     seed_footprint(home)
     timeline: list = []
@@ -932,6 +956,7 @@ def test_ordering_units_before_files_package_last(home, monkeypatch):
     assert first_mcp < first_vm_rm
 
 
+@_uninstall_posix_only
 def test_error_keeps_package_and_rerun_finishes(home):
     seed_footprint(home)
     fail = {"on": True}
@@ -963,7 +988,7 @@ def test_config_backup_never_clobbers(home):
     assert dst.name.startswith("voicemode.env.uninstalled.")
     un.execute(plan, ctx, echo=lambda s: None)
     assert old.read_bytes() == before
-    assert dst.read_text() == "NEW=1\n"
+    assert dst.read_text(encoding="utf-8") == "NEW=1\n"
 
 
 def test_symlinks_unlinked_targets_untouched(home, tmp_path):
@@ -978,8 +1003,8 @@ def test_symlinks_unlinked_targets_untouched(home, tmp_path):
     plan = un.build_plan(ctx, remove_all_data=True)
     un.execute(plan, ctx, echo=lambda s: None)
     assert not os.path.lexists(vm / "services/whisper")
-    assert outside.read_text() == "keep"
-    assert target_sf.read_text() == "sf"
+    assert outside.read_text(encoding="utf-8") == "keep"
+    assert target_sf.read_text(encoding="utf-8") == "sf"
 
 
 def test_symlinked_dir_inside_root_pointing_out_is_refused(home, tmp_path):
@@ -1037,6 +1062,7 @@ def test_completion_files_removed_when_bash_unsourced(home):
 
 
 @pytest.mark.parametrize("startup", [".bash_completion", ".bashrc", ".bashrc.d/50-voicemode.sh"])
+@_uninstall_posix_only
 def test_bash_completion_kept_when_sourced(home, startup):
     seed_footprint(home)
     write(home / startup, '. "$HOME/.bash_completion.d/voicemode"\n')
@@ -1209,7 +1235,7 @@ def test_windows_refusal_points_at_the_docs_windows_section(home):
     assert r.exit_code == 2
     assert "docs/reference/uninstall.md#windows" in " ".join(r.output.split())
     # the anchor exists: mkdocs and GitHub both slug "## Windows" to #windows
-    assert "\n## Windows\n" in DOC.read_text()
+    assert "\n## Windows\n" in DOC.read_text(encoding="utf-8")
 
 
 def test_docs_name_every_footprint_item_the_code_knows():
@@ -1218,7 +1244,7 @@ def test_docs_name_every_footprint_item_the_code_knows():
     A name added to the code without the docs fails here, so the footprint
     list cannot silently drift from what the dry run prints.
     """
-    doc = DOC.read_text()
+    doc = DOC.read_text(encoding="utf-8")
     names = set(ENTRY.rstrip("/") for ENTRY in un.ENTRIES)
     names |= {f"com.voicemode.{s}.plist" for s in
               ("whisper", "kokoro", "serve", "mlx-audio")}

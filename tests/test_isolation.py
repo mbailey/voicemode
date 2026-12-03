@@ -29,10 +29,10 @@ class TestHomeIsolation:
 
         # Also verify subpath expansion works correctly
         expanded_path = os.path.expanduser("~/.voicemode")
-        assert expanded_path == str(isolate_home_directory / ".voicemode")
+        assert Path(expanded_path) == isolate_home_directory / ".voicemode"
 
         expanded_path = os.path.expanduser("~/Library/LaunchAgents")
-        assert expanded_path == str(isolate_home_directory / "Library" / "LaunchAgents")
+        assert Path(expanded_path) == isolate_home_directory / "Library" / "LaunchAgents"
 
     def test_expanduser_non_tilde_unchanged(self, isolate_home_directory):
         """os.path.expanduser() should not modify paths without ~."""
@@ -66,11 +66,11 @@ class TestHomeIsolation:
         test_plist = launchagents / "test.plist"
 
         # Write a test file
-        test_plist.write_text("test content")
+        test_plist.write_text("test content", encoding="utf-8")
 
         # Verify it was written to the fake directory, not the real one
         assert test_plist.exists()
-        assert test_plist.read_text() == "test content"
+        assert test_plist.read_text(encoding="utf-8") == "test content"
         assert str(test_plist).startswith(str(isolate_home_directory))
 
         # Verify the real LaunchAgents was not affected
@@ -80,7 +80,7 @@ class TestHomeIsolation:
     def test_isolation_per_test(self, isolate_home_directory):
         """Each test gets its own isolated home directory."""
         marker_file = isolate_home_directory / "test_marker.txt"
-        marker_file.write_text("test")
+        marker_file.write_text("test", encoding="utf-8")
         assert marker_file.exists()
         # The marker file only exists in this test's tmp directory
         # Other tests won't see it because they get different tmp_path
@@ -96,7 +96,7 @@ class TestIsolationWithPathHome:
 
         # The path should be in the fake home
         assert str(plist_path).startswith(str(isolate_home_directory))
-        assert "Library/LaunchAgents" in str(plist_path)
+        assert "Library/LaunchAgents" in plist_path.as_posix()
 
     def test_voicemode_config_path(self, isolate_home_directory):
         """Verify that .voicemode config paths use fake home."""
@@ -104,4 +104,4 @@ class TestIsolationWithPathHome:
 
         # The path should be in the fake home
         assert str(config_path).startswith(str(isolate_home_directory))
-        assert ".voicemode/config" in str(config_path)
+        assert ".voicemode/config" in config_path.as_posix()

@@ -14,6 +14,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from tests.conftest import skip_on_windows
+
 from voice_mode.auth import (
     AUTH0_DOMAIN,
     AUTH0_CLIENT_ID,
@@ -243,6 +245,7 @@ class TestTokenStorage:
         assert creds_dir.exists()
         assert creds_file.exists()
 
+    @skip_on_windows("POSIX permission bits (0600) do not exist on Windows; os.chmod only toggles read-only")
     def test_save_credentials_sets_permissions(self, temp_credentials_dir):
         """Test that save_credentials sets 0600 permissions."""
         creds_dir, creds_file = temp_credentials_dir
@@ -291,7 +294,7 @@ class TestTokenStorage:
         creds_dir, creds_file = temp_credentials_dir
         creds_dir.mkdir(parents=True)
 
-        creds_file.write_text("not valid json {{{")
+        creds_file.write_text("not valid json {{{", encoding="utf-8")
 
         loaded = load_credentials()
         assert loaded is None
@@ -301,7 +304,7 @@ class TestTokenStorage:
         creds_dir, creds_file = temp_credentials_dir
         creds_dir.mkdir(parents=True)
 
-        creds_file.write_text('{"only_one_field": "value"}')
+        creds_file.write_text('{"only_one_field": "value"}', encoding="utf-8")
 
         loaded = load_credentials()
         assert loaded is None

@@ -65,7 +65,7 @@ def _make_repo(path: Path, origin=None, tag=None, files=None) -> Path:
     for name, text in (files or {"a.txt": "v1\n"}).items():
         f = path / name
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(text)
+        f.write_text(text, encoding="utf-8")
     _git(path, "add", "-A")
     _git(path, "commit", "-qm", "init")
     if origin:
@@ -178,11 +178,11 @@ def test_selected_service_tools_still_register():
 def test_force_reinstall_refuses_dir_that_is_not_a_git_checkout(install, tmp_path, no_network):
     victim = tmp_path / "victim"
     victim.mkdir()
-    (victim / "important.txt").write_text("keep me")
+    (victim / "important.txt").write_text("keep me", encoding="utf-8")
 
     result = install(install_dir=str(victim), force_reinstall=True)
 
-    assert (victim / "important.txt").read_text() == "keep me"
+    assert (victim / "important.txt").read_text(encoding="utf-8") == "keep me"
     assert result["success"] is False
     assert "not a git checkout" in result["error"]
     assert not _ran(no_network, "clone")
@@ -204,12 +204,12 @@ def test_force_reinstall_refuses_foreign_repo(install, tmp_path, no_network):
 @pytest.mark.parametrize("install", INSTALLERS)
 def test_repo_subdir_reset_refused_enclosing_work_survives(install, tmp_path, no_network):
     repo = _make_repo(tmp_path / "repo", files={"a.txt": "v1\n", "sub/keep.txt": "x\n"})
-    (repo / "a.txt").write_text("uncommitted work\n")
-    (repo / "sub" / "untracked.txt").write_text("untracked\n")
+    (repo / "a.txt").write_text("uncommitted work\n", encoding="utf-8")
+    (repo / "sub" / "untracked.txt").write_text("untracked\n", encoding="utf-8")
 
     result = install(install_dir=str(repo / "sub"), force_reinstall=False)
 
-    assert (repo / "a.txt").read_text() == "uncommitted work\n"
+    assert (repo / "a.txt").read_text(encoding="utf-8") == "uncommitted work\n"
     assert (repo / "sub" / "untracked.txt").exists()
     assert result["success"] is False
     assert "not the top level" in result["error"]
@@ -225,7 +225,7 @@ def test_force_reinstall_string_false_does_not_delete(install, url, marker, tmp_
                                                       no_network, monkeypatch):
     checkout = _make_repo(tmp_path / "svc", origin=url, tag=TEST_VERSION,
                           files={marker: "x\n"})
-    (checkout / "local-data.txt").write_text("keep")
+    (checkout / "local-data.txt").write_text("keep", encoding="utf-8")
 
     async def no_service_files(**kwargs):
         return {"success": True, "updated": False}
@@ -235,7 +235,7 @@ def test_force_reinstall_string_false_does_not_delete(install, url, marker, tmp_
 
     result = install(install_dir=str(checkout), force_reinstall="false")
 
-    assert (checkout / "local-data.txt").read_text() == "keep"
+    assert (checkout / "local-data.txt").read_text(encoding="utf-8") == "keep"
     assert result["success"] is True, result
     assert result.get("already_installed") is True
 
@@ -346,7 +346,7 @@ def test_whisper_service_file_has_no_unreplaced_placeholder(system, monkeypatch,
     assert result["success"] is True, result
     path = Path(result.get("plist_path") or result["service_path"])
     assert str(path).startswith(str(home))
-    content = path.read_text()
+    content = path.read_text(encoding="utf-8")
     assert not re.search(r"\{[A-Z_]+\}", content), content
     assert str(install_dir / "bin" / "start-whisper-server.sh") in content
     assert (install_dir / "bin" / "start-whisper-server.sh").exists()

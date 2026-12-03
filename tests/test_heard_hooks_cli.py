@@ -6,6 +6,8 @@ HOME and the settings paths point into tmp: nothing touches ~/.claude or
 
 import json
 import os
+import shlex
+import sys
 import subprocess
 from pathlib import Path
 from unittest.mock import patch
@@ -46,7 +48,7 @@ def invoke(*args):
 
 
 def settings(home):
-    return json.loads((home / ".claude" / "settings.json").read_text())
+    return json.loads((home / ".claude" / "settings.json").read_text(encoding="utf-8"))
 
 
 def cmds(home, event):
@@ -57,10 +59,10 @@ def test_add_heard_installs_the_script_on_two_events(env):
     out = invoke("add", "heard")
     assert "+ PostToolUse (heard)" in out and "+ PostToolBatch (heard)" in out
     script = env / ".voicemode" / "bin" / "voicemode-heard-hook"
-    assert script.read_text() == Path(heard.__file__).read_text()
+    assert script.read_text(encoding="utf-8") == Path(heard.__file__).read_text(encoding="utf-8")
     assert os.access(script, os.X_OK)
     for event in ("PostToolUse", "PostToolBatch"):
-        assert cmds(env, event) == [f"{script} hook || exit 1"]
+        assert cmds(env, event) == [f"{shlex.quote(str(script))} hook || exit 1"]
     assert get_installed_hook_names("user") == {"heard"}
 
 
@@ -122,14 +124,16 @@ def test_the_installed_copy_runs_as_the_hook(env, tmp_path):
     invoke("add", "heard")
     script = env / ".voicemode" / "bin" / "voicemode-heard-hook"
     base = tmp_path / "vm"
-    run_env = {"HOME": str(env), "PATH": os.environ["PATH"], "VOICEMODE_BASE_DIR": str(base)}
+    run_env = {**os.environ, "HOME": str(env), "USERPROFILE": str(env), "VOICEMODE_BASE_DIR": str(base)}
+    # An extensionless shebang script cannot be exec'd by CreateProcess; run it via the interpreter there.
+    run = [sys.executable, str(script)] if sys.platform == "win32" else [str(script)]
     stdin = json.dumps({"session_id": "installed", "hook_event_name": "PostToolUse"})
-    first = subprocess.run([str(script), "hook"], input=stdin, capture_output=True, text=True,
+    first = subprocess.run([*run, "hook"], input=stdin, capture_output=True, text=True,
                            env=run_env, timeout=30)
     assert first.returncode == 0 and first.stdout == ""
-    subprocess.run([str(script), "write", "turn", "through the installed copy"],
+    subprocess.run([*run, "write", "turn", "through the installed copy"],
                    env=run_env, check=True, capture_output=True, timeout=30)
-    second = subprocess.run([str(script), "hook"], input=stdin, capture_output=True, text=True,
+    second = subprocess.run([*run, "hook"], input=stdin, capture_output=True, text=True,
                             env=run_env, timeout=30)
     ctx = json.loads(second.stdout)["hookSpecificOutput"]["additionalContext"]
     assert ctx.endswith("] through the installed copy")

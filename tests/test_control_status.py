@@ -26,6 +26,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import requires_af_unix
 from voice_mode.control_channel import (
     STATE_PAUSED,
     STATE_RUNNING,
@@ -38,6 +39,8 @@ from voice_mode.control_socket import (
     query_status,
 )
 from voice_mode.history_buffer import HistoryBuffer
+
+pytestmark = requires_af_unix
 
 
 # --------------------------------------------------------------------------

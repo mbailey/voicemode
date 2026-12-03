@@ -571,7 +571,7 @@ class TestEndToEndInAChildRun:
 
             def pytest_configure(config):
                 _guard.install(config)
-        """))
+        """), encoding="utf-8")
         # A file nobody has marked, in a directory nobody has configured.
         (workdir / "test_someone_elses_new_test.py").write_text(textwrap.dedent("""
             import threading
@@ -618,7 +618,7 @@ class TestEndToEndInAChildRun:
             def test_mock_patch_lifts_a_guard():
                 with mock.patch('sounddevice.wait'):
                     pass
-        """))
+        """), encoding="utf-8")
         report = workdir / "report.json"
         env = dict(os.environ)
         env["VOICEMODE_AUDIO_GUARD_REPORT"] = str(report)
@@ -630,7 +630,7 @@ class TestEndToEndInAChildRun:
              "-q", "--no-header"],
             cwd=str(workdir), env=env, capture_output=True, text=True, timeout=300,
         )
-        return proc, json.loads(report.read_text())
+        return proc, json.loads(report.read_text(encoding="utf-8"))
 
     def test_unmarked_new_file_is_blocked_without_anyone_touching_a_marker(self, child_run):
         _, report = child_run
@@ -888,11 +888,11 @@ class TestAWholesaleReplacementIsReportedOnceAndBreaksNothing:
 
             def pytest_configure(config):
                 _guard.install(config)
-        """))
+        """), encoding="utf-8")
         (workdir / "test_aaa_innocent.py").write_text(textwrap.dedent("""
             def test_one(): assert True
             def test_two(): assert True
-        """))
+        """), encoding="utf-8")
         # The offending shape, verbatim from tests/test_min_duration_integration.py
         # as it stood at 348113c: module level, so it runs at COLLECTION and
         # stands for the whole session.
@@ -902,11 +902,11 @@ class TestAWholesaleReplacementIsReportedOnceAndBreaksNothing:
             sys.modules['sounddevice'] = MagicMock()
 
             def test_needs_no_device(): assert True
-        """))
+        """), encoding="utf-8")
         (workdir / "test_zzz_after.py").write_text(textwrap.dedent("""
             def test_three(): assert True
             def test_four(): assert True
-        """))
+        """), encoding="utf-8")
         report = workdir / "report.json"
         env = dict(os.environ)
         env["VOICEMODE_AUDIO_GUARD_REPORT"] = str(report)
@@ -918,7 +918,7 @@ class TestAWholesaleReplacementIsReportedOnceAndBreaksNothing:
              "-q", "--no-header"],
             cwd=str(workdir), env=env, capture_output=True, text=True, timeout=300,
         )
-        return proc, json.loads(report.read_text())
+        return proc, json.loads(report.read_text(encoding="utf-8"))
 
     def test_the_run_does_not_error_at_every_teardown(self, child_run):
         """The 2116-errors defect, asserted as a whole-run property."""
@@ -1104,8 +1104,8 @@ class TestARedVerdictIsVisibleInPublicCIAnnotations:
 
             def pytest_configure(config):
                 _guard.install(config)
-        """))
-        (workdir / "test_ci_annotations.py").write_text(self.CHILD_TEST)
+        """), encoding="utf-8")
+        (workdir / "test_ci_annotations.py").write_text(self.CHILD_TEST, encoding="utf-8")
         runs = {}
         for name, actions in (("actions", "true"), ("local", None)):
             env = dict(os.environ)

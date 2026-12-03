@@ -86,7 +86,7 @@ class TestEmitConverseState:
             )
 
         assert state_path.exists()
-        payload = json.loads(state_path.read_text())
+        payload = json.loads(state_path.read_text(encoding="utf-8"))
         assert payload["phase"] == "listening"
         assert payload["session"] == "sess-1"
         assert payload["conch_holder"] == "converse"
@@ -103,7 +103,7 @@ class TestEmitConverseState:
              patch.object(Conch, "get_holder", return_value=None):
             _emit_converse_state("idle", session_id="sess-1")
 
-        payload = json.loads(state_path.read_text())
+        payload = json.loads(state_path.read_text(encoding="utf-8"))
         assert payload["phase"] == "idle"
         assert "survey" not in payload
         assert payload["conch_holder"] is None
@@ -114,7 +114,7 @@ class TestEmitConverseState:
              patch.object(Conch, "get_holder", return_value=None):
             _emit_converse_state("speaking", session_id=None, turn=0, n_turns=1, verb="say", replies_answered=0)
 
-        payload = json.loads(state_path.read_text())
+        payload = json.loads(state_path.read_text(encoding="utf-8"))
         assert payload["conch_holder"] is None
         assert payload["session"] is None
 

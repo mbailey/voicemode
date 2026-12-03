@@ -41,6 +41,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import skip_on_windows
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MCP_JSON = REPO_ROOT / ".mcp.json"
 CONFIG_PY = REPO_ROOT / "voice_mode" / "config.py"
@@ -73,7 +75,7 @@ EXPECTED_STDIO_ENTRY = {
 
 @pytest.fixture(scope="module")
 def mcp_config():
-    return json.loads(MCP_JSON.read_text())
+    return json.loads(MCP_JSON.read_text(encoding="utf-8"))
 
 
 class TestMcpJson:
@@ -107,7 +109,7 @@ class TestMcpJson:
 class TestConfigTemplate:
     @pytest.fixture(scope="class")
     def config_src(self):
-        return CONFIG_PY.read_text()
+        return CONFIG_PY.read_text(encoding="utf-8")
 
     def test_mcp_url_documented(self, config_src):
         assert "# VOICEMODE_MCP_URL=" in config_src
@@ -143,6 +145,10 @@ class TestConfigTemplate:
 
 @pytest.mark.skipif(
     shutil.which("bash") is None, reason="bash required for hook receiver test"
+)
+@skip_on_windows(
+    "hook receiver is a bash script driven by POSIX paths; on Windows the PATH "
+    "`bash` is the WSL launcher and cannot open C:\ paths"
 )
 class TestHookReceiverNamespace:
     """R2: converse feedback must work under both MCP namespaces."""
@@ -194,7 +200,7 @@ class TestHookReceiverNamespace:
     def test_static_gates_are_namespace_agnostic(self):
         """The PostToolUse filler/rate-limit gates must not hard-match only
         ``mcp__voicemode__converse`` (would silently break remote mode)."""
-        src = HOOK_RECEIVER.read_text()
+        src = HOOK_RECEIVER.read_text(encoding="utf-8")
         # Old brittle exact-match gate must be gone.
         assert '"$tool_lower" == "mcp__voicemode__converse"' not in src
         # Glob gate present instead.

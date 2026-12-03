@@ -8,6 +8,7 @@ Covers:
 - The espeak-ng data-path length warning (VM-2338).
 """
 
+import os
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -234,7 +235,7 @@ class TestMlxAudioConfigVars:
         config_vars = get_service_config_vars("mlx_audio")
         assert "HOME" in config_vars
         # Sanity-check it's an absolute path.
-        assert config_vars["HOME"].startswith("/")
+        assert os.path.isabs(config_vars["HOME"])
 
     def test_no_start_script_for_mlx_audio(self):
         # mlx-audio runs the uv-tool entry point directly; there is no
@@ -274,7 +275,7 @@ class TestMlxAudioTemplates:
 
     def test_launchd_plist_calls_local_bin_entry_point(self):
         template = self.templates_dir / "launchd" / "com.voicemode.mlx-audio.plist"
-        content = template.read_text()
+        content = template.read_text(encoding="utf-8")
         assert "com.voicemode.mlx-audio" in content
         # Direct entry-point exec, no service-local start script.
         assert "$HOME/.local/bin/mlx_audio.server" in content
@@ -283,7 +284,7 @@ class TestMlxAudioTemplates:
 
     def test_launchd_plist_logs_to_voicemode_logs_dir(self):
         template = self.templates_dir / "launchd" / "com.voicemode.mlx-audio.plist"
-        content = template.read_text()
+        content = template.read_text(encoding="utf-8")
         assert "/.voicemode/logs/mlx-audio" in content
 
     def test_old_clone_templates_are_gone(self):
@@ -383,7 +384,7 @@ def _make_site_packages(root: Path, espeak: bool = True) -> Path:
     site = root / "site-packages"
     (site / "mlx_audio").mkdir(parents=True)
     server_py = site / "mlx_audio" / "server.py"
-    server_py.write_text("# upstream server.py\n")
+    server_py.write_text("# upstream server.py\n", encoding="utf-8")
     if espeak:
         (site / "espeakng_loader" / "espeak-ng-data").mkdir(parents=True)
     return server_py
@@ -395,7 +396,7 @@ class TestInstallFlowDoesNotPatch:
     @pytest.mark.asyncio
     async def test_install_never_invokes_patch(self, install_env, tmp_path):
         server_py = _make_site_packages(tmp_path)
-        original = server_py.read_text()
+        original = server_py.read_text(encoding="utf-8")
         install_env.server_py = server_py
         result = await install_env.run()
 
@@ -404,7 +405,7 @@ class TestInstallFlowDoesNotPatch:
         assert argvs == [_build_install_cmd(force_reinstall=False)]
         assert not any(argv and argv[0] == "patch" for argv in argvs)
         # server.py is left exactly as upstream shipped it, with no backup.
-        assert server_py.read_text() == original
+        assert server_py.read_text(encoding="utf-8") == original
         assert list(server_py.parent.iterdir()) == [server_py]
 
     @pytest.mark.asyncio

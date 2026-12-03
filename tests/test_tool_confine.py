@@ -211,7 +211,7 @@ class TestNeverByDefaultSelection:
 
 def _registers_tools(path: Path) -> bool:
     """True if the module at ``path`` holds an ``@mcp.tool`` decorator."""
-    tree = ast.parse(path.read_text(), filename=str(path))
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             for dec in node.decorator_list:
@@ -230,7 +230,7 @@ def _imported_siblings(init_path: Path) -> set[str]:
     """Module stems in the same package that ``init_path`` imports."""
     package = init_path.parent.name
     full = f"voice_mode.tools.{package}"
-    tree = ast.parse(init_path.read_text(), filename=str(init_path))
+    tree = ast.parse(init_path.read_text(encoding="utf-8"), filename=str(init_path))
     siblings = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom):
@@ -256,10 +256,10 @@ def test_ast_helpers_detect_the_pattern(tmp_path):
     """The static guard below would catch a re-export of a decorated module."""
     pkg = tmp_path / "whisper"
     pkg.mkdir()
-    (pkg / "uninstall.py").write_text("@mcp.tool()\nasync def whisper_uninstall():\n    pass\n")
+    (pkg / "uninstall.py").write_text("@mcp.tool()\nasync def whisper_uninstall():\n    pass\n", encoding="utf-8")
     (pkg / "__init__.py").write_text(
         "from voice_mode.tools.whisper.uninstall import whisper_uninstall\n"
-        "from .other import thing\n"
+        "from .other import thing\n", encoding="utf-8"
     )
     assert _registers_tools(pkg / "uninstall.py")
     assert _imported_siblings(pkg / "__init__.py") == {"uninstall", "other"}

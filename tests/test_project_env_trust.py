@@ -89,14 +89,14 @@ def _body(values: dict[str, str]) -> str:
 def write_global(home: Path, values: dict[str, str]) -> Path:
     path = home / ".voicemode" / "voicemode.env"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(_body(values))
+    path.write_text(_body(values), encoding="utf-8")
     return path
 
 
 def write_project(project: Path, values: dict[str, str], layout: str) -> Path:
     path = project / layout
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(_body(values))
+    path.write_text(_body(values), encoding="utf-8")
     return path
 
 
@@ -274,7 +274,7 @@ def test_standalone_dotfile_in_home_is_project_tier(env_sandbox, monkeypatch):
     """``~/.voicemode.env`` is met by the walk-up, not one of the two global
     paths under ``~/.voicemode/``: it is project tier."""
     home = env_sandbox["home"]
-    (home / ".voicemode.env").write_text(_body({"VOICEMODE_MCP_URL": MCP_URL}))
+    (home / ".voicemode.env").write_text(_body({"VOICEMODE_MCP_URL": MCP_URL}), encoding="utf-8")
     cwd = home / "code" / "repo"
     cwd.mkdir(parents=True)
     monkeypatch.chdir(cwd)
@@ -285,7 +285,7 @@ def test_standalone_dotfile_in_home_is_project_tier(env_sandbox, monkeypatch):
 def test_old_global_filename_is_still_global(env_sandbox):
     """``~/.voicemode/.voicemode.env`` (the old global name) stays trusted."""
     old = env_sandbox["home"] / ".voicemode" / ".voicemode.env"
-    old.write_text(_body({"VOICEMODE_MCP_URL": "https://mine.example/mcp"}))
+    old.write_text(_body({"VOICEMODE_MCP_URL": "https://mine.example/mcp"}), encoding="utf-8")
 
     assert launcher._selected_url() == "https://mine.example/mcp"
 
