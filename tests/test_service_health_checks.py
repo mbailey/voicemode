@@ -1,6 +1,7 @@
 """Tests for service health check functionality."""
 
 import os
+import subprocess
 import tempfile
 from pathlib import Path
 import pytest
@@ -42,7 +43,18 @@ def test_unified_startup_scripts_exist():
     # Check Whisper unified startup script (used by both macOS and Linux)
     whisper_script = templates_dir / "start-whisper-server.sh"
     assert whisper_script.exists()
-    assert whisper_script.stat().st_mode & 0o111  # Check executable
+    # Check executable. Windows has no exec bits (st_mode is always 0o666), so
+    # assert the mode git records, which is what ships to Linux/macOS users.
+    repo_root = Path(__file__).parent.parent
+    listing = subprocess.run(
+        ["git", "ls-files", "-s", "--", whisper_script.relative_to(repo_root).as_posix()],
+        cwd=repo_root, capture_output=True, text=True,
+    ).stdout.strip()
+    if listing:
+        assert listing.startswith("100755"), listing
+    else:  # not in a git checkout (e.g. sdist): fall back to the file mode
+        if os.name != "nt":
+            assert whisper_script.stat().st_mode & 0o111
 
     # Kokoro doesn't have a unified startup script in templates
     # It uses start-gpu_mac.sh, start-gpu.sh, or start-cpu.sh from the Kokoro installation

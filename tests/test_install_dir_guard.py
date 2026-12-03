@@ -19,6 +19,7 @@ import platform
 import re
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -93,6 +94,12 @@ def no_network(monkeypatch, isolate_home_directory):
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     monkeypatch.setattr(kokoro_mod.shutil, "which", lambda name: f"/usr/bin/{name}")
+    # These tests exercise the git-checkout code path. On Windows install_whisper
+    # takes a prebuilt-download branch instead, so pin the platform the installer
+    # modules see to Linux (only their `platform` name, not the real module).
+    posix = types.SimpleNamespace(system=lambda: "Linux", machine=platform.machine)
+    monkeypatch.setattr(whisper_mod, "platform", posix)
+    monkeypatch.setattr(kokoro_mod, "platform", posix)
     return blocked
 
 
