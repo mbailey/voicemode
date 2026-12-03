@@ -40,6 +40,26 @@ LOGO = """
 """
 
 
+def ensure_utf8_stdio(streams=None):
+    """Make stdout/stderr able to print the logo and status emoji.
+
+    On Windows, when output is piped or the terminal is not a console (Git Bash,
+    Claude Code's ``!`` shell, CI), Python falls back to the ANSI code page
+    (cp1252), which cannot encode the box-drawing logo or the emoji used in
+    status lines -- the installer died with UnicodeEncodeError before doing
+    anything, and again while printing the error. Re-open those streams as
+    UTF-8; anything still unencodable is replaced instead of raising.
+    """
+    for stream in streams if streams is not None else (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, 'encoding', None) or '').lower().replace('-', '').replace('_', '')
+        if encoding == 'utf8' or not hasattr(stream, 'reconfigure'):
+            continue
+        try:
+            stream.reconfigure(encoding='utf-8', errors='replace')
+        except (ValueError, OSError):
+            pass
+
+
 def print_logo():
     """Display the VoiceMode logo in Claude Code orange."""
     # Use ANSI 256-color code 208 (dark orange) which matches Claude Code orange (RGB 208, 128, 0)
@@ -228,6 +248,8 @@ def main(dry_run, voice_mode_version, skip_services, non_interactive, model):
 
       7. Verify the installation
     """
+    ensure_utf8_stdio()
+
     # Detect non-interactive environment (no TTY)
     if not sys.stdin.isatty() and not non_interactive and not dry_run:
         click.echo("Error: Running in non-interactive environment without --yes flag", err=True)
