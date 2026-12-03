@@ -27,7 +27,7 @@ from voice_mode.utils.migration_helpers import auto_migrate_if_needed
 from voice_mode.utils.gpu_detection import detect_gpu
 from voice_mode.utils.coerce import coerce_bool
 from voice_mode.utils.services.checkout_guard import (
-    WHISPER_UPSTREAMS, check_own_checkout, git_env
+    WHISPER_UPSTREAMS, check_own_checkout, git_env, rmtree_checkout
 )
 
 logger = logging.getLogger("voicemode")
@@ -699,7 +699,7 @@ async def install_whisper(
             if refusal:
                 return {"success": False, "error": refusal}
             logger.info(f"Removing existing installation at {install_dir}")
-            shutil.rmtree(install_dir)
+            rmtree_checkout(install_dir)
         
         # Clone whisper.cpp if not exists
         if not os.path.exists(install_dir):
@@ -710,7 +710,7 @@ async def install_whisper(
             # Checkout the specific version
             if not checkout_version(Path(install_dir), version):
                 if check_own_checkout(install_dir, WHISPER_UPSTREAMS) is None:
-                    shutil.rmtree(install_dir)
+                    rmtree_checkout(install_dir)
                 return {
                     "success": False,
                     "error": f"Failed to checkout version {version}"

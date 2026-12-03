@@ -11,6 +11,7 @@ from typing import Dict, Any, Union
 from voice_mode.server import mcp
 from voice_mode.config import BASE_DIR
 from voice_mode.utils.services.common import find_process_by_port
+from voice_mode.utils.services.checkout_guard import rmtree_checkout
 
 logger = logging.getLogger("voicemode")
 
@@ -125,7 +126,7 @@ async def kokoro_uninstall(
         for kokoro_dir in kokoro_dirs:
             if kokoro_dir.exists():
                 try:
-                    shutil.rmtree(kokoro_dir)
+                    rmtree_checkout(kokoro_dir)
                     removed_items.append(f"Removed kokoro-fastapi installation: {kokoro_dir}")
                     logger.info(f"Removed {kokoro_dir}")
                 except Exception as e:

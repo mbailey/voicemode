@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Forcing a reinstall (`--force`) or uninstalling local Whisper or Kokoro no longer fails on Windows with "Access denied" when removing the old git checkout: git writes its object files read-only, and the removal now clears that bit first.
 - The installer no longer crashes on Windows before it starts: with output piped or in a non-console terminal (Git Bash, Claude Code's `!` shell, CI), Python used the cp1252 code page and `uvx voice-mode-install` died with `UnicodeEncodeError` printing its logo, then again printing the error. It now writes UTF-8.
 - Tool selection now loads exactly the tools configured: naming one `whisper_*` tool in `VOICEMODE_TOOLS_ENABLED` no longer loads the other whisper tools as well. (VM-2725)
 
