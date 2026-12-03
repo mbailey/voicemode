@@ -1,5 +1,6 @@
 """System detection and platform utilities."""
 
+import os
 import platform
 import shutil
 import subprocess
@@ -104,6 +105,16 @@ def detect_platform() -> PlatformInfo:
             is_wsl=is_wsl,
             is_ostree=is_ostree_system()
         )
+    elif os_type == 'windows':
+        # Native Windows only. WSL reports 'linux' above and takes the Linux
+        # path. There is a single package manager (winget), so one yaml key.
+        return PlatformInfo(
+            os_type='windows',
+            os_name='Windows',
+            distribution='windows',
+            architecture=architecture,
+            is_wsl=False
+        )
     else:
         raise RuntimeError(f"Unsupported operating system: {os_type}")
 
@@ -171,8 +182,42 @@ def get_package_manager(distribution: str, is_ostree: bool = False) -> str:
         return 'apk'
     elif distribution == 'suse':
         return 'zypper'
+    elif distribution == 'windows':
+        return 'winget'
     else:
         raise ValueError(f"Unknown distribution: {distribution}")
+
+
+def get_winget_links_dir() -> Optional[Path]:
+    """Return winget's command-alias directory if it exists, else None.
+
+    Portable winget packages (e.g. Gyan.FFmpeg) expose their executables as
+    aliases in %LOCALAPPDATA%\Microsoft\WinGet\Links. winget adds that dir
+    to the *user* PATH, but a process started before the install -- including
+    this installer -- keeps the old PATH and cannot see the new commands.
+    """
+    local_app_data = os.environ.get('LOCALAPPDATA')
+    if not local_app_data:
+        return None
+    links = Path(local_app_data) / 'Microsoft' / 'WinGet' / 'Links'
+    return links if links.is_dir() else None
+
+
+def ensure_winget_links_on_path() -> Optional[Path]:
+    """Prepend winget's Links dir to this process's PATH if it is missing.
+
+    Affects only the current process (and its children, such as the check
+    commands and ``uv``); the user's persistent PATH is untouched.
+    Returns the directory when it is on PATH afterwards, else None.
+    """
+    links = get_winget_links_dir()
+    if links is None:
+        return None
+    entries = os.environ.get('PATH', '').split(os.pathsep)
+    normalized = {os.path.normcase(os.path.normpath(e)) for e in entries if e}
+    if os.path.normcase(os.path.normpath(str(links))) not in normalized:
+        os.environ['PATH'] = os.pathsep.join([str(links)] + [e for e in entries if e])
+    return links
 
 
 def check_command_exists(command: str) -> bool:

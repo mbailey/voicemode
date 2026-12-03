@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `uvx voice-mode-install` now runs on native Windows instead of stopping with
+  "Unsupported operating system: windows". It installs ffmpeg with winget, then
+  VoiceMode with `uv tool install`. The local Whisper and Kokoro services are not
+  supported on Windows yet: the installer skips them with a warning and still
+  finishes successfully, so set up speech-to-text and text-to-speech yourself
+  (a cloud API or your own OpenAI-compatible server) for now. Shell completion is
+  skipped on Windows too.
+
 - `voicemode uninstall` removes VoiceMode from your home directory on macOS and Linux.
   It prints the full plan before it changes anything: `--dry-run` shows it and stops,
   and a real run asks first (or takes `--yes`). It stops and removes VoiceMode's

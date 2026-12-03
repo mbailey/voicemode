@@ -14,7 +14,13 @@ from .checker import DependencyChecker
 from .hardware import HardwareInfo
 from .installer import PackageInstaller
 from .logger import InstallLogger
-from .system import detect_platform, get_system_info, check_command_exists, check_homebrew_installed
+from .system import (
+    check_command_exists,
+    check_homebrew_installed,
+    detect_platform,
+    ensure_winget_links_on_path,
+    get_system_info,
+)
 
 
 LOGO = """
@@ -287,6 +293,12 @@ def main(dry_run, voice_mode_version, skip_services, non_interactive, model):
             print_warning("WSL detected - additional audio configuration may be needed")
         click.echo()
 
+        is_windows = platform_info.os_type == 'windows'
+        if is_windows:
+            # A shell opened before an earlier winget install has a stale PATH
+            # without winget's alias dir; add it so ffmpeg is found by the check.
+            ensure_winget_links_on_path()
+
         # Ensure Homebrew is installed on macOS (before checking dependencies)
         if not ensure_homebrew_on_macos(platform_info, dry_run, non_interactive):
             logger.log_error("Homebrew installation required but not available")
@@ -424,11 +436,19 @@ def main(dry_run, voice_mode_version, skip_services, non_interactive, model):
                     print_warning(f"Could not verify VoiceMode: {e}")
             else:
                 print_warning("VoiceMode command not immediately available in PATH")
-                click.echo("You may need to restart your shell or run:")
-                click.echo("  source ~/.bashrc  # or your shell's rc file")
+                if is_windows:
+                    click.echo("You may need to open a new terminal so the updated PATH is picked up.")
+                    click.echo("uv tool executables live in the directory shown by: uv tool dir --bin")
+                else:
+                    click.echo("You may need to restart your shell or run:")
+                    click.echo("  source ~/.bashrc  # or your shell's rc file")
 
         # Shell completion setup
-        if not dry_run:
+        if is_windows:
+            # The completion setup only knows bash (~/.bashrc); there is no
+            # PowerShell support yet, so say so instead of reporting a bogus result.
+            print_warning("Shell completion is not configured on Windows (bash only for now)")
+        elif not dry_run:
             print_step("Setting up shell completion...")
             shell = Path.home() / '.bashrc'  # Simplified for now
             if shell.exists():
@@ -437,7 +457,16 @@ def main(dry_run, voice_mode_version, skip_services, non_interactive, model):
                 print_warning("Could not configure shell completion automatically")
 
         # Hardware recommendations for services
-        if not skip_services and not dry_run:
+        if is_windows and not skip_services:
+            # `voicemode service install whisper|kokoro` does not support Windows
+            # yet. Skipping (rather than failing) keeps the run successful: the
+            # core install above is complete and usable with cloud services.
+            click.echo()
+            print_warning("Local Whisper/Kokoro services are not yet supported on Windows; skipping")
+            click.echo("VoiceMode works now with cloud or self-managed OpenAI-compatible STT/TTS endpoints.")
+            click.echo("To run them locally, set them up manually and point VoiceMode at them with")
+            click.echo("VOICEMODE_STT_BASE_URLS / VOICEMODE_TTS_BASE_URLS (see the VoiceMode docs).")
+        elif not skip_services and not dry_run:
             click.echo()
             click.echo("━" * 70)
             click.echo(click.style("Local Voice Services", fg='blue', bold=True))

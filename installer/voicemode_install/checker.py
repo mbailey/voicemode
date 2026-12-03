@@ -41,6 +41,9 @@ class PackageInfo:
     check_command: Optional[str] = None
     min_version: Optional[str] = None
     note: Optional[str] = None
+    # winget package ID (e.g. Gyan.FFmpeg) when it differs from ``name``;
+    # only read on Windows. Falls back to ``name`` when absent.
+    winget_id: Optional[str] = None
 
 
 class DependencyChecker:
@@ -104,6 +107,7 @@ class DependencyChecker:
             check_command = pkg_dict.get('check_command')
             min_version = pkg_dict.get('min_version')
             note = pkg_dict.get('note')
+            winget_id = pkg_dict.get('winget_id')
 
             # Handle WSL-specific requirements
             if required == 'wsl':
@@ -119,7 +123,8 @@ class DependencyChecker:
                 installed=installed,
                 check_command=check_command,
                 min_version=min_version,
-                note=note
+                note=note,
+                winget_id=winget_id
             ))
 
         return results
