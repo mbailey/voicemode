@@ -457,16 +457,10 @@ def main(dry_run, voice_mode_version, skip_services, non_interactive, model):
                 print_warning("Could not configure shell completion automatically")
 
         # Hardware recommendations for services
-        if is_windows and not skip_services:
-            # `voicemode service install whisper|kokoro` does not support Windows
-            # yet. Skipping (rather than failing) keeps the run successful: the
-            # core install above is complete and usable with cloud services.
-            click.echo()
-            print_warning("Local Whisper/Kokoro services are not yet supported on Windows; skipping")
-            click.echo("VoiceMode works now with cloud or self-managed OpenAI-compatible STT/TTS endpoints.")
-            click.echo("To run them locally, set them up manually and point VoiceMode at them with")
-            click.echo("VOICEMODE_STT_BASE_URLS / VOICEMODE_TTS_BASE_URLS (see the VoiceMode docs).")
-        elif not skip_services and not dry_run:
+        # On Windows `voicemode service install whisper|kokoro` downloads the
+        # prebuilt whisper.cpp binary and sets Kokoro up on CPU, so the same
+        # flow applies on every platform.
+        if not skip_services and not dry_run:
             click.echo()
             click.echo("━" * 70)
             click.echo(click.style("Local Voice Services", fg='blue', bold=True))
@@ -507,6 +501,15 @@ def main(dry_run, voice_mode_version, skip_services, non_interactive, model):
                     # Install Kokoro
                     click.echo()
                     print_step("Installing Kokoro TTS service...")
+                    if is_windows:
+                        # Kokoro phonemizes non-English voices through eSpeak NG,
+                        # which only the kokoro component lists; the core check
+                        # above never installs it.
+                        kokoro_missing = checker.get_missing_packages(checker.check_kokoro_dependencies())
+                        if kokoro_missing and not PackageInstaller(
+                            platform_info, dry_run=dry_run, non_interactive=non_interactive
+                        ).install_packages(kokoro_missing):
+                            print_warning("Could not install Kokoro's system dependencies; the install may fail")
                     kokoro_cmd = ['voicemode', 'service', 'install', 'kokoro']
                     try:
                         subprocess.run(kokoro_cmd, check=True)
