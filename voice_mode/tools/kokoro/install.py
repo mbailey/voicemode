@@ -182,18 +182,20 @@ async def install_kokoro(
             logger.info("Skipping dependency checks (--skip-deps specified)")
 
         # Set default directories under ~/.voicemode
-        voicemode_dir = os.path.expanduser("~/.voicemode")
+        # normpath: on Windows expanduser("~/.voicemode") keeps the "/", so the
+        # paths shown to the user mixed separators (C:\Users\me/.voicemode\...).
+        voicemode_dir = os.path.normpath(os.path.expanduser("~/.voicemode"))
         os.makedirs(voicemode_dir, exist_ok=True)
-        
+
         if install_dir is None:
             install_dir = os.path.join(voicemode_dir, "services", "kokoro")
         else:
-            install_dir = os.path.expanduser(install_dir)
-            
+            install_dir = os.path.normpath(os.path.expanduser(install_dir))
+
         if models_dir is None:
             models_dir = os.path.join(voicemode_dir, "kokoro-models")
         else:
-            models_dir = os.path.expanduser(models_dir)
+            models_dir = os.path.normpath(os.path.expanduser(models_dir))
         
         # An existing usable install (venv + model) is left alone: no network,
         # no git reset, so a running server's files are never touched.
