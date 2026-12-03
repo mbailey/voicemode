@@ -56,6 +56,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Forcing a reinstall (`--force`) or uninstalling local Whisper or Kokoro no longer fails on Windows with "Access denied" when removing the old git checkout: git writes its object files read-only, and the removal now clears that bit first.
 - The installer no longer crashes on Windows before it starts: with output piped or in a non-console terminal (Git Bash, Claude Code's `!` shell, CI), Python used the cp1252 code page and `uvx voice-mode-install` died with `UnicodeEncodeError` printing its logo, then again printing the error. It now writes UTF-8.
 - Tool selection now loads exactly the tools configured: naming one `whisper_*` tool in `VOICEMODE_TOOLS_ENABLED` no longer loads the other whisper tools as well. (VM-2725)
+- Text files are now read and written as UTF-8 on Windows instead of the system code page (cp1252). Configuration and `voicemode.env`, voice profiles and transcripts, the conversation, exchange and event logs, conch/lock files, credentials, hook settings, the DJ chapter files and the Whisper/Kokoro service scripts no longer fail with `UnicodeDecodeError` or get mangled when they hold non-ASCII text.
+- The ambient `heard` log (`voicemode exchanges tail --heard`, `voicemode claude hooks add heard`, and the log `converse` writes) now works on Windows. It imported `fcntl` and crashed on import; it now locks with `msvcrt` there, writes bytes untranslated, and no longer raises when a second reader loses the cursor lock.
+- Voice clones given as a Windows path (`C:\clips\me.wav`, `.\me.wav`, `~\me.wav`) are now recognised as file paths instead of being looked up as a voice name. A `VOICEMODE_REMOTE_VOICES_DIR` pointing at a POSIX server now yields `/` separated paths even when the client runs on Windows.
+- The music library (`voicemode dj`) stores track paths with `/` on Windows too, so artist, album and sidecar detection and lookup by path work.
+- `voicemode connect` login: on Windows a busy callback port is now detected (`SO_REUSEADDR` lets Windows bind a port another program is listening on), so the login picks the next free port instead of colliding.
 
 ### Removed
 

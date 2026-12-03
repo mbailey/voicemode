@@ -318,7 +318,7 @@ class MusicLibrary:
             for file_path in files:
                 # Get relative path
                 try:
-                    rel_path = str(file_path.relative_to(music_path))
+                    rel_path = file_path.relative_to(music_path).as_posix()
                 except ValueError:
                     continue
 

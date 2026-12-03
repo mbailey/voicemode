@@ -1,0 +1,5 @@
+# Checksum-verified data must be byte-identical on every platform (a CRLF
+# checkout changes the SHA-256 and breaks MFP chapter sync on Windows).
+voice_mode/data/mfp/* text eol=lf
+# Shell scripts are run by bash; CRLF breaks the shebang and the syntax.
+*.sh text eol=lf
