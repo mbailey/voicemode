@@ -323,7 +323,7 @@ def _read_json(path: Path) -> tuple[Optional[dict], Optional[str]]:
     if not path.exists():
         return None, None
     try:
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         return None, f"could not read {path}: {exc}"
     if not isinstance(data, dict):
@@ -458,7 +458,7 @@ def project_config_sets_base(ctx: Context) -> bool:
     if found is None:
         return False
     try:
-        lines = found.read_text().splitlines()
+        lines = found.read_text(encoding="utf-8").splitlines()
     except OSError:
         return True
     for line in lines:
@@ -925,7 +925,7 @@ def bash_mentions(ctx: Context) -> tuple[list[Path], list[Path]]:
         if not f.exists():
             continue
         try:
-            text = f.read_text(errors="replace")
+            text = f.read_text(errors="replace", encoding="utf-8")
         except OSError:
             unsure.append(f)
             continue
@@ -1145,7 +1145,7 @@ def _write_settings_atomic(target: Path, data: dict) -> None:
     """tmp + os.replace in the target's own directory, keeping its mode (V3)."""
     mode = target.stat().st_mode & 0o7777
     tmp = target.with_name(f".{target.name}.voicemode-uninstall.tmp")
-    tmp.write_text(json.dumps(data, indent=2) + "\n")
+    tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     os.chmod(tmp, mode)
     os.replace(tmp, target)
 

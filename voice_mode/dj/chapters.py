@@ -164,7 +164,7 @@ def convert_cue_file(cue_path: Path, duration_ms: int | None = None) -> str:
         FileNotFoundError: If the CUE file doesn't exist.
         IOError: If the file can't be read.
     """
-    cue_content = cue_path.read_text()
+    cue_content = cue_path.read_text(encoding="utf-8")
     return convert_cue_to_ffmetadata(cue_content, duration_ms)
 
 

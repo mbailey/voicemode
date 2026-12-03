@@ -142,10 +142,10 @@ async def install_voicemode_start_script() -> Dict[str, Any]:
         if not template_path.exists():
             return {"success": False, "error": f"Template not found: {template_path}"}
 
-        template_content = template_path.read_text()
+        template_content = template_path.read_text(encoding="utf-8")
 
         # Write the start script
-        with open(start_script_path, 'w') as f:
+        with open(start_script_path, 'w', encoding="utf-8") as f:
             f.write(template_content)
 
         # Make executable
@@ -183,7 +183,7 @@ def load_service_template(service_name: str) -> str:
     if not template_path.exists():
         raise FileNotFoundError(f"Service template not found: {template_path}")
 
-    return template_path.read_text()
+    return template_path.read_text(encoding="utf-8")
 
 
 def create_service_file(service_name: str) -> tuple[Path, str]:
@@ -741,7 +741,7 @@ async def enable_service(service_name: str) -> str:
         service_path.parent.mkdir(parents=True, exist_ok=True)
 
         # Write service file
-        service_path.write_text(content)
+        service_path.write_text(content, encoding="utf-8")
 
         if system == "Darwin":
             # Load with launchctl
@@ -873,7 +873,7 @@ async def view_logs(service_name: str, lines: Optional[int] = None) -> str:
             for label, fname in (("stdout", f"{log_name}.out.log"), ("stderr", f"{log_name}.err.log")):
                 path = log_dir / fname
                 if path.exists():
-                    tail = path.read_text(errors="replace").splitlines()[-lines:]
+                    tail = path.read_text(errors="replace", encoding="utf-8").splitlines()[-lines:]
                     if tail:
                         logs.append(f"=== {label} (last {len(tail)} lines) ===")
                         logs.extend(tail)
@@ -904,14 +904,14 @@ async def view_logs(service_name: str, lines: Optional[int] = None) -> str:
 
                 logs = []
                 if out_log.exists():
-                    with open(out_log) as f:
+                    with open(out_log, encoding="utf-8") as f:
                         stdout_lines = f.readlines()[-lines:]
                         if stdout_lines:
                             logs.append(f"=== stdout (last {len(stdout_lines)} lines) ===")
                             logs.extend(stdout_lines)
 
                 if err_log.exists():
-                    with open(err_log) as f:
+                    with open(err_log, encoding="utf-8") as f:
                         stderr_lines = f.readlines()[-lines:]
                         if stderr_lines:
                             if logs:

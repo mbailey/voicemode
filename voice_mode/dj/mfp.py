@@ -185,7 +185,7 @@ class MfpService:
         try:
             content = self._fetcher.fetch(MFP_RSS_URL)
             # Update cache on successful fetch
-            self._rss_cache_file.write_text(content)
+            self._rss_cache_file.write_text(content, encoding="utf-8")
             return content
         except RuntimeError:
             if force_refresh:
@@ -193,7 +193,7 @@ class MfpService:
 
             # Network failed, try cache
             if self._rss_cache_file.exists():
-                return self._rss_cache_file.read_text()
+                return self._rss_cache_file.read_text(encoding="utf-8")
 
             raise RuntimeError(
                 f"Cannot fetch RSS feed and no cache exists at {self._rss_cache_file}"
@@ -431,7 +431,7 @@ class MfpService:
                 with urlopen(url, timeout=5) as response:
                     content = response.read().decode("utf-8")
                     local_path = self.cache_dir / f"{filename_base}{ext}"
-                    local_path.write_text(content)
+                    local_path.write_text(content, encoding="utf-8")
                     return local_path
             except (HTTPError, URLError, TimeoutError):
                 continue
@@ -476,8 +476,8 @@ class MfpService:
         if cue_path.exists():
             logger.debug("Chapters for episode %d found in local cache (CUE)", number)
             try:
-                ffmeta_content = convert_cue_to_ffmetadata(cue_path.read_text())
-                ffmeta_path.write_text(ffmeta_content)
+                ffmeta_content = convert_cue_to_ffmetadata(cue_path.read_text(encoding="utf-8"))
+                ffmeta_path.write_text(ffmeta_content, encoding="utf-8")
                 return ffmeta_path
             except Exception:
                 # If conversion fails, return the CUE file
@@ -491,8 +491,8 @@ class MfpService:
                 return ffmeta_path
             if cue_path.exists():
                 try:
-                    ffmeta_content = convert_cue_to_ffmetadata(cue_path.read_text())
-                    ffmeta_path.write_text(ffmeta_content)
+                    ffmeta_content = convert_cue_to_ffmetadata(cue_path.read_text(encoding="utf-8"))
+                    ffmeta_path.write_text(ffmeta_content, encoding="utf-8")
                     return ffmeta_path
                 except Exception:
                     return cue_path
@@ -504,8 +504,8 @@ class MfpService:
             # If we got a CUE file, convert to FFmeta
             if github_path.suffix == ".cue":
                 try:
-                    ffmeta_content = convert_cue_to_ffmetadata(github_path.read_text())
-                    ffmeta_path.write_text(ffmeta_content)
+                    ffmeta_content = convert_cue_to_ffmetadata(github_path.read_text(encoding="utf-8"))
+                    ffmeta_path.write_text(ffmeta_content, encoding="utf-8")
                     return ffmeta_path
                 except Exception:
                     return github_path
@@ -541,7 +541,7 @@ class MfpService:
         if not checksum_file.exists():
             return checksums
 
-        for line in checksum_file.read_text().strip().split("\n"):
+        for line in checksum_file.read_text(encoding="utf-8").strip().split("\n"):
             if not line.strip():
                 continue
             # Format: <hash>  <filename> (two spaces)
@@ -559,7 +559,7 @@ class MfpService:
             checksum_file: Path to write checksum file.
         """
         lines = [f"{checksum}  {filename}" for filename, checksum in sorted(checksums.items())]
-        checksum_file.write_text("\n".join(lines) + "\n")
+        checksum_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     def sync_chapters(self, force: bool = False) -> dict[str, str]:
         """Sync chapter files from package to local cache.
@@ -652,8 +652,8 @@ class MfpService:
             ffmeta_file = cue_file.with_suffix(".ffmeta")
             if not ffmeta_file.exists():
                 try:
-                    ffmeta_content = convert_cue_to_ffmetadata(cue_file.read_text())
-                    ffmeta_file.write_text(ffmeta_content)
+                    ffmeta_content = convert_cue_to_ffmetadata(cue_file.read_text(encoding="utf-8"))
+                    ffmeta_file.write_text(ffmeta_content, encoding="utf-8")
                 except Exception:
                     pass
 

@@ -53,7 +53,7 @@ def get_available_hooks() -> dict:
     for resource in hooks_dir.iterdir():
         if resource.name.endswith('.json'):
             name = resource.name.removesuffix('.json')
-            content = json.loads(resource.read_text())
+            content = json.loads(resource.read_text(encoding="utf-8"))
             available[name] = content
     return available
 
@@ -110,10 +110,10 @@ def install_hook_receiver() -> Path:
     # Read bundled script from package data
     hooks_data = files('voice_mode.data.hooks')
     script_resource = hooks_data.joinpath('voicemode-hook-receiver.sh')
-    script_content = script_resource.read_text()
+    script_content = script_resource.read_text(encoding="utf-8")
 
     # Write and make executable
-    dest.write_text(script_content)
+    dest.write_text(script_content, encoding="utf-8")
     dest.chmod(0o755)
 
     return dest
@@ -164,9 +164,9 @@ def install_heard_hook() -> Path:
     """
     dest = Path.home() / '.voicemode' / 'bin' / HEARD_MARKER
     dest.parent.mkdir(parents=True, exist_ok=True)
-    source = files('voice_mode').joinpath('heard.py').read_text()
+    source = files('voice_mode').joinpath('heard.py').read_text(encoding="utf-8")
     tmp = dest.with_name(dest.name + '.tmp')
-    tmp.write_text(source)
+    tmp.write_text(source, encoding="utf-8")
     tmp.chmod(0o755)
     os.replace(tmp, dest)
     return dest
@@ -185,14 +185,14 @@ def read_settings(scope: str) -> dict:
     path = SETTINGS_PATHS[scope]
     if not path.exists():
         return {}
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def write_settings(scope: str, settings: dict) -> None:
     """Write settings JSON file, creating parent dirs if needed."""
     path = SETTINGS_PATHS[scope]
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(settings, indent=2) + '\n')
+    path.write_text(json.dumps(settings, indent=2) + '\n', encoding="utf-8")
 
 
 def _resolve_command_in_entries(entries: list, command: str) -> list:

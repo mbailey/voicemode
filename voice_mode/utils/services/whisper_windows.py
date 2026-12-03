@@ -217,7 +217,7 @@ def install_prebuilt(bin_dir: Path, tag: Optional[str] = None) -> Dict[str, Any]
             return {"success": False, "error": f"Extraction failed: {e}"}
 
     (bin_dir / RELEASE_INFO_FILE).write_text(json.dumps(
-        {"tag": release_tag, "asset": asset["name"], "digest": digest}, indent=2))
+        {"tag": release_tag, "asset": asset["name"], "digest": digest}, indent=2), encoding="utf-8")
     return {"success": True, "exe": str(exe), "tag": release_tag, "asset": asset["name"],
             "verified": bool(digest)}
 
@@ -225,7 +225,7 @@ def install_prebuilt(bin_dir: Path, tag: Optional[str] = None) -> Dict[str, Any]
 def installed_release(bin_dir: Path) -> Optional[str]:
     import json
     try:
-        return json.loads((bin_dir / RELEASE_INFO_FILE).read_text()).get("tag")
+        return json.loads((bin_dir / RELEASE_INFO_FILE).read_text(encoding="utf-8")).get("tag")
     except (OSError, ValueError):
         return None
 

@@ -614,7 +614,7 @@ TTS \\bAPI\\b A P I # API as individual letters
 # OpenAI API key for cloud TTS/STT
 # OPENAI_API_KEY=your-key-here
 '''
-        with open(default_path, 'w') as f:
+        with open(default_path, 'w', encoding="utf-8") as f:
             f.write(default_config)
         os.chmod(default_path, 0o600)  # Secure permissions
         config_files = [default_path]
@@ -623,7 +623,7 @@ TTS \\bAPI\\b A P I # API as individual letters
     for config_path in config_files:
         if config_path.exists():
             trusted = is_global_env_file(config_path)
-            with open(config_path, 'r') as f:
+            with open(config_path, 'r', encoding="utf-8") as f:
                 lines = f.readlines()
                 i = 0
                 while i < len(lines):
@@ -1423,7 +1423,7 @@ def initialize_soundfonts():
     needs_sync = True
     if version_file.exists():
         try:
-            installed_version = version_file.read_text().strip()
+            installed_version = version_file.read_text(encoding="utf-8").strip()
             if installed_version == __version__:
                 needs_sync = False
         except (IOError, OSError):
@@ -1488,7 +1488,7 @@ def initialize_soundfonts():
                 sync_tree(package_soundfonts, package_soundfont_dir)
 
                 # Update version file after successful sync
-                version_file.write_text(__version__)
+                version_file.write_text(__version__, encoding="utf-8")
         except ImportError:
             # Fallback for older Python versions
             import pkg_resources

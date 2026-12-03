@@ -139,7 +139,7 @@ def _list_clone_voice_names() -> list[str]:
     if os.path.isfile(voices_json):
         try:
             import json
-            with open(voices_json) as f:
+            with open(voices_json, encoding="utf-8") as f:
                 data = json.load(f)
             for name in data.get("voices", {}).keys():
                 add(name)
@@ -1250,7 +1250,7 @@ def config_get(key):
     
     # Look for the key
     found = False
-    with open(env_file, 'r') as f:
+    with open(env_file, 'r', encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if line.startswith('#') or not line:
@@ -1750,7 +1750,7 @@ def _build_turns_from_cli(say_items, ask_items, script, default_voice):
             source = 'stdin'
         else:
             try:
-                with open(os.path.expanduser(script), 'r') as fh:
+                with open(os.path.expanduser(script), 'r', encoding="utf-8") as fh:
                     raw = fh.read()
             except OSError as e:
                 raise click.UsageError(f"--script: could not read {script}: {e}")
@@ -2407,7 +2407,7 @@ def completions(shell, install):
         install_path.parent.mkdir(parents=True, exist_ok=True)
         
         # Write completion script to file
-        install_path.write_text(completion_script)
+        install_path.write_text(completion_script, encoding="utf-8")
         click.echo(f"✅ Installed {shell} completions to {install_path}")
         
         # Provide shell-specific instructions

@@ -61,7 +61,7 @@ def _nvcc_max_gcc_major() -> Optional[int]:
         return None
     header = Path(nvcc).resolve().parent.parent / "include" / "crt" / "host_config.h"
     try:
-        text = header.read_text(errors="ignore")
+        text = header.read_text(errors="ignore", encoding="utf-8")
     except OSError:
         return None
     match = re.search(r"gcc versions later than (\d+)", text)
@@ -191,11 +191,11 @@ async def update_whisper_service_files(
     source_template = Path(__file__).parent.parent.parent.parent / "templates" / "scripts" / "start-whisper-server.sh"
     if source_template.exists():
         logger.info(f"Loading template from source: {source_template}")
-        template_content = source_template.read_text()
+        template_content = source_template.read_text(encoding="utf-8")
     else:
         try:
             template_resource = files("voice_mode.templates.scripts").joinpath("start-whisper-server.sh")
-            template_content = template_resource.read_text()
+            template_content = template_resource.read_text(encoding="utf-8")
             logger.info("Loaded template from package resources")
         except Exception as e:
             logger.warning(f"Failed to load template script: {e}. Using fallback inline script.")
@@ -285,7 +285,7 @@ exec "$SERVER_BIN" \\
 """
     
     start_script_path = os.path.join(bin_dir, "start-whisper-server.sh")
-    with open(start_script_path, 'w') as f:
+    with open(start_script_path, 'w', encoding="utf-8") as f:
         f.write(template_content)
     os.chmod(start_script_path, 0o755)
     
@@ -308,7 +308,7 @@ exec "$SERVER_BIN" \\
                 pass
 
         service_path.parent.mkdir(parents=True, exist_ok=True)
-        service_path.write_text(content)
+        service_path.write_text(content, encoding="utf-8")
 
         result["success"] = True
         result["updated"] = True
