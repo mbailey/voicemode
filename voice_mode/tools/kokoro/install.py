@@ -156,8 +156,9 @@ async def install_kokoro(
                 }
             }
 
-        # Check kokoro dependencies (unless skipped)
-        if not skip_deps:
+        # Check kokoro dependencies (unless skipped). Windows has its own
+        # checks (eSpeak NG, uv) in kokoro_windows.setup_runtime.
+        if not skip_deps and platform.system() != "Windows":
             from voice_mode.utils.dependencies.checker import (
                 check_component_dependencies,
                 install_missing_dependencies
@@ -194,6 +195,23 @@ async def install_kokoro(
         else:
             models_dir = os.path.expanduser(models_dir)
         
+        # An existing usable install (venv + model) is left alone: no network,
+        # no git reset, so a running server's files are never touched.
+        if platform.system() == "Windows" and not force_reinstall:
+            from voice_mode.utils.services import kokoro_windows as kw
+            if kw.is_installed(Path(install_dir)):
+                current_version = get_current_version(Path(install_dir))
+                return {
+                    "success": True,
+                    "install_path": install_dir,
+                    "models_path": models_dir,
+                    "already_installed": True,
+                    "version": current_version,
+                    "service_url": f"http://127.0.0.1:{port}",
+                    "message": "Kokoro is already installed (use --force to reinstall). "
+                               "Start it with `voicemode service start kokoro`.",
+                }
+
         # Resolve version if "latest" is specified
         if version == "latest":
             tags = get_git_tags("https://github.com/ai-cora/Kokoro-FastAPI")
@@ -284,8 +302,9 @@ async def install_kokoro(
                 "error": "Git is required. Please install git and try again."
             }
         
-        # Install UV if not present
-        if not shutil.which("uv"):
+        # Install UV if not present (the curl installer below is POSIX-only;
+        # on Windows setup_runtime reports how to get uv)
+        if not shutil.which("uv") and platform.system() != "Windows":
             logger.info("Installing UV package manager...")
             subprocess.run(
                 "curl -LsSf https://astral.sh/uv/install.sh | sh",
@@ -333,6 +352,21 @@ async def install_kokoro(
                     "success": False,
                     "error": f"Failed to checkout version {version}"
                 }
+
+        if platform.system() == "Windows":
+            from voice_mode.utils.services import kokoro_windows as kw
+            setup = await asyncio.to_thread(kw.setup_runtime, Path(install_dir))
+            if not setup["success"]:
+                return setup
+            return {
+                "success": True,
+                "install_path": install_dir,
+                "service_url": f"http://127.0.0.1:{port}",
+                "version": get_current_version(Path(install_dir)),
+                "message": "Kokoro installed.",
+                "next_steps": ["voicemode service start kokoro "
+                               "(the first start loads all voices and can take a minute)"],
+            }
 
         # Create virtual environment if it doesn't exist (GH-145)
         # The kokoro-fastapi start scripts use `uv pip install` which requires a venv

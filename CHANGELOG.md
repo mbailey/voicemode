@@ -18,6 +18,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whisper` add or remove a per-user start-at-login entry. CPU only; GPU builds are
   not supported on Windows. Needs ffmpeg on PATH (`winget install Gyan.FFmpeg`).
 
+- Local Kokoro (text-to-speech) now installs and runs on native Windows, CPU only,
+  with no compiler and no admin rights. `voicemode service install kokoro` clones
+  Kokoro-FastAPI, builds a Python 3.12 venv with `uv`, installs the CPU extra with
+  an English-only `misaki` override (the `ja` extra needs cmake and a C++ compiler
+  on Windows; other languages still work through eSpeak NG) and downloads the
+  model. It needs eSpeak NG (`winget install --id eSpeak-NG.eSpeak-NG -e`) and
+  leaves an existing working install alone unless `--force`. `voicemode service
+  start|stop|status|logs kokoro` manage it (hidden, bound to 127.0.0.1; the first
+  start takes up to a minute while it loads the voices) and `service enable|disable
+  kokoro` add or remove a per-user start-at-login entry.
+
 - `uvx voice-mode-install` now runs on native Windows instead of stopping with
   "Unsupported operating system: windows". It installs ffmpeg with winget, then
   VoiceMode with `uv tool install`. The local Whisper and Kokoro services are not

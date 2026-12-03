@@ -693,9 +693,14 @@ def service_install(service_name, force, model, use_gpu, release):
         result = asyncio.run(install_kokoro(force_reinstall=force))
         if isinstance(result, dict):
             if result.get("success"):
-                click.echo(f"✅ Kokoro installed successfully")
+                if result.get("already_installed"):
+                    click.echo(f"✅ {result.get('message', 'Kokoro is already installed')}")
+                else:
+                    click.echo(f"✅ Kokoro installed successfully")
                 if result.get('install_path'):
                     click.echo(f"   Install path: {result['install_path']}")
+                for step in result.get('next_steps') or []:
+                    click.echo(f"   Next: {step}")
             else:
                 click.echo(f"❌ Kokoro installation failed: {result.get('error', 'Unknown error')}")
                 _echo_missing_dependencies(result)

@@ -20,20 +20,27 @@ import logging
 import os
 import platform
 import shutil
-import subprocess
 import sys
-import time
 import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+from voice_mode.utils.services import windows_service as ws
+from voice_mode.utils.services.windows_service import (  # noqa: F401  (re-exported)
+    CREATE_NEW_PROCESS_GROUP,
+    CREATE_NO_WINDOW,
+    DETACH_FLAGS,
+    DETACHED_PROCESS,
+    RUN_KEY_PATH,
+)
 
 logger = logging.getLogger("voicemode")
 
 RELEASES_URL = "https://api.github.com/repos/ggml-org/whisper.cpp/releases"
 SERVER_EXE = "whisper-server.exe"
 RUN_VALUE_NAME = "VoiceMode Whisper"
-RUN_KEY_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RELEASE_INFO_FILE = "windows-release.json"
+MODULE = "voice_mode.utils.services.whisper_windows"
 
 # Assets in preference order, per CPU architecture. The OpenBLAS build is first
 # on x64 because it is the one verified to work; the plain CPU build is the
@@ -44,14 +51,6 @@ _ASSETS_BY_MACHINE = {
     "ARM64": ["whisper-bin-win-cpu-arm64.zip"],
     "arm64": ["whisper-bin-win-cpu-arm64.zip"],
 }
-
-# Flags for CreateProcess: no console window, and not tied to the parent's
-# console or Ctrl+C. Spelled out numerically because the subprocess constants
-# only exist on Windows, and the command line is built (and tested) elsewhere.
-CREATE_NEW_PROCESS_GROUP = 0x00000200
-DETACHED_PROCESS = 0x00000008
-CREATE_NO_WINDOW = 0x08000000
-DETACH_FLAGS = CREATE_NO_WINDOW | DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
 
 
 def whisper_dir() -> Path:
@@ -67,7 +66,7 @@ def server_exe_path() -> Path:
 
 def log_dir() -> Path:
     # Same place `service logs` reads on every platform.
-    return Path.home() / ".voicemode" / "logs" / "whisper"
+    return ws.service_log_dir("whisper")
 
 
 def asset_candidates(machine: Optional[str] = None) -> List[str]:
@@ -303,92 +302,38 @@ def start_server(timeout: float = 60.0) -> Tuple[bool, str]:
     if ffmpeg_dir:
         env["PATH"] = ffmpeg_dir + os.pathsep + env.get("PATH", "")
 
-    logs = log_dir()
-    logs.mkdir(parents=True, exist_ok=True)
-    # A detached process has no console, so without redirection its output is
-    # lost. `service logs` reads these two files.
-    with open(logs / "whisper.out.log", "ab") as out, open(logs / "whisper.err.log", "ab") as err:
-        process = subprocess.Popen(
-            cmd,
-            stdin=subprocess.DEVNULL,
-            stdout=out,
-            stderr=err,
-            cwd=str(Path(exe).parent),
-            env=env,
-            creationflags=DETACH_FLAGS,
-            close_fds=True,
-        )
-
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if process.poll() is not None:
-            return False, (f"Whisper exited with code {process.returncode}. "
-                           f"See {logs / 'whisper.err.log'}")
-        if find_process_by_port(WHISPER_PORT):
-            return True, f"Whisper started (PID: {process.pid})"
-        time.sleep(0.5)
-    return False, f"Whisper process started but is not listening on port {WHISPER_PORT} yet"
+    return ws.start_detached_and_wait(
+        cmd, label="Whisper", port=WHISPER_PORT, cwd=str(Path(exe).parent), env=env,
+        logs=log_dir(), log_name="whisper", timeout=timeout,
+    )
 
 
 def stop_server() -> str:
     """Terminate whichever process listens on the whisper port."""
     from voice_mode.config import WHISPER_PORT
-    from voice_mode.utils.services.common import find_process_by_port
-    import psutil
 
-    proc = find_process_by_port(WHISPER_PORT)
-    if not proc:
-        return "Whisper is not running"
-    pid = proc.pid
-    proc.terminate()
-    try:
-        proc.wait(timeout=5)
-    except psutil.TimeoutExpired:
-        proc.kill()
-        proc.wait(timeout=5)
-    return f"Whisper stopped (was PID: {pid})"
+    return ws.stop_listener(WHISPER_PORT, "Whisper")
 
 
 # ---------------------------------------------------------------------- autostart
 
-def _set_run_value(name: str, value: str) -> None:
-    import winreg
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY_PATH) as key:
-        winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
+# Thin names so tests can patch the registry access per service module.
+_set_run_value = ws.set_run_value
+_delete_run_value = ws.delete_run_value
+_get_run_value = ws.get_run_value
 
 
-def _delete_run_value(name: str) -> bool:
-    import winreg
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY_PATH, 0, winreg.KEY_SET_VALUE) as key:
-            winreg.DeleteValue(key, name)
-        return True
-    except FileNotFoundError:
-        return False
+def missing_install_message() -> Optional[str]:
+    """Why autostart cannot be enabled, or None when whisper is installed."""
+    from voice_mode.utils.services.whisper_helpers import find_whisper_server
 
-
-def _get_run_value(name: str) -> Optional[str]:
-    import winreg
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY_PATH) as key:
-            return winreg.QueryValueEx(key, name)[0]
-    except FileNotFoundError:
-        return None
+    if not find_whisper_server():
+        return "whisper-server not found. Run `voicemode service install whisper` first."
+    return None
 
 
 def autostart_command() -> str:
-    """Command the Run key executes at login.
-
-    ``pythonw.exe`` is the GUI-subsystem Python, so it never opens a console;
-    whisper-server itself is then started with CREATE_NO_WINDOW. VBScript via
-    wscript would also work but is deprecated in Windows 11 and may be absent,
-    and a ``.cmd``/``.exe`` target flashes a console. Reusing this module means
-    login and ``service start`` pick the same binary, model, language and ffmpeg.
-    """
-    python = Path(sys.executable)
-    pythonw = python.with_name("pythonw.exe")
-    interpreter = pythonw if pythonw.exists() else python
-    return f'"{interpreter}" -m voice_mode.utils.services.whisper_windows'
+    return ws.autostart_command(MODULE)
 
 
 def enable_autostart() -> str:

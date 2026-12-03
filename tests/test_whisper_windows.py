@@ -12,6 +12,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from voice_mode.utils.services import whisper_windows as ww
+from voice_mode.utils.services import windows_service as ws
 
 BLAS = "whisper-blas-bin-x64.zip"
 
@@ -161,20 +162,22 @@ class TestCommand:
              patch("voice_mode.utils.services.whisper_helpers.find_whisper_server", return_value="C:/w/whisper-server.exe"), \
              patch("voice_mode.utils.services.whisper_helpers.find_whisper_model", return_value="C:/m/ggml-base.bin"), \
              patch.object(ww, "find_ffmpeg_dir", return_value="C:/ff"), \
-             patch.object(ww.time, "sleep"), \
-             patch.object(ww.subprocess, "Popen", return_value=proc) as popen:
+             patch.object(ws.time, "sleep"), \
+             patch.object(ws.subprocess, "Popen", return_value=proc) as popen:
             ok, msg = ww.start_server(timeout=5)
         assert ok and "4242" in msg
         args, kwargs = popen.call_args
         assert "--host" in args[0] and args[0][args[0].index("--host") + 1] == "127.0.0.1"
         flags = kwargs["creationflags"]
-        assert flags & ww.CREATE_NO_WINDOW and flags & ww.DETACHED_PROCESS and flags & ww.CREATE_NEW_PROCESS_GROUP
+        assert flags & ww.CREATE_NO_WINDOW and flags & ww.CREATE_NEW_PROCESS_GROUP
+        # DETACHED_PROCESS makes console grandchildren (venv launcher) open a visible window
+        assert not flags & ww.DETACHED_PROCESS
         assert kwargs["env"]["PATH"].startswith("C:/ff")
         assert (tmp_path / "logs" / "whisper.err.log").exists()
 
     def test_start_is_noop_when_already_running(self):
         with patch("voice_mode.utils.services.common.find_process_by_port", return_value=object()), \
-             patch.object(ww.subprocess, "Popen") as popen:
+             patch.object(ws.subprocess, "Popen") as popen:
             ok, msg = ww.start_server()
         assert ok and "already running" in msg
         popen.assert_not_called()
@@ -186,7 +189,7 @@ class TestCommand:
         with patch("voice_mode.utils.services.common.find_process_by_port", return_value=None), \
              patch("voice_mode.utils.services.whisper_helpers.find_whisper_server", return_value="e"), \
              patch("voice_mode.utils.services.whisper_helpers.find_whisper_model", return_value="m"), \
-             patch.object(ww.subprocess, "Popen", return_value=proc):
+             patch.object(ws.subprocess, "Popen", return_value=proc):
             ok, msg = ww.start_server()
         assert not ok and "code 3" in msg
 
@@ -216,12 +219,12 @@ class TestAutostart:
     def test_prefers_pythonw(self, tmp_path, monkeypatch):
         (tmp_path / "python.exe").write_bytes(b"")
         (tmp_path / "pythonw.exe").write_bytes(b"")
-        monkeypatch.setattr(ww.sys, "executable", str(tmp_path / "python.exe"))
+        monkeypatch.setattr(ws.sys, "executable", str(tmp_path / "python.exe"))
         assert "pythonw.exe" in ww.autostart_command()
 
     def test_falls_back_to_python(self, tmp_path, monkeypatch):
         (tmp_path / "python.exe").write_bytes(b"")
-        monkeypatch.setattr(ww.sys, "executable", str(tmp_path / "python.exe"))
+        monkeypatch.setattr(ws.sys, "executable", str(tmp_path / "python.exe"))
         assert "pythonw.exe" not in ww.autostart_command()
 
     def test_disable_removes_run_value(self):

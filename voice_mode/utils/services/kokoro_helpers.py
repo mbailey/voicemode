@@ -20,6 +20,11 @@ def find_kokoro_fastapi() -> Optional[str]:
     
     for path in paths_to_check:
         if path.exists() and path.is_dir():
+            if platform.system() == "Windows":
+                # No start scripts are used on Windows; the app itself is the marker.
+                if (path / "api" / "src" / "main.py").is_file():
+                    return str(path)
+                continue
             # Look for start scripts
             if platform.system() == "Darwin":
                 start_script = path / "start-gpu_mac.sh"
