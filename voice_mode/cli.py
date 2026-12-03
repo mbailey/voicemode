@@ -636,8 +636,10 @@ def _echo_missing_dependencies(result):
 @click.option('--use-gpu/--no-gpu', default=None,
               help='Enable or disable GPU support (whisper only). --no-gpu builds CPU-only '
                    'and needs no CUDA toolkit.')
+@click.option('--version', 'release', default=None,
+              help='whisper.cpp release tag to install, e.g. b5907 (Windows prebuilt binary; whisper only)')
 @click.help_option('-h', '--help')
-def service_install(service_name, force, model, use_gpu):
+def service_install(service_name, force, model, use_gpu, release):
     """Install a voice service.
 
     \b
@@ -664,15 +666,22 @@ def service_install(service_name, force, model, use_gpu):
             kwargs['model'] = model
         if use_gpu is not None:
             kwargs['use_gpu'] = use_gpu
+        if release is not None:
+            kwargs['version'] = release
         result = asyncio.run(install_whisper(**kwargs))
         # Handle dict result from tool
         if isinstance(result, dict):
             if result.get("success"):
-                click.echo(f"✅ Whisper installed successfully")
+                if result.get("already_installed"):
+                    click.echo(f"✅ {result.get('message', 'Whisper is already installed')}")
+                else:
+                    click.echo(f"✅ Whisper installed successfully")
                 if result.get('install_path'):
                     click.echo(f"   Install path: {result['install_path']}")
                 if result.get('cpu_only_note'):
                     click.echo(f"⚠️  {result['cpu_only_note']}")
+                for warning in result.get('warnings') or []:
+                    click.echo(f"⚠️  {warning}")
             else:
                 click.echo(f"❌ Whisper installation failed: {result.get('error', 'Unknown error')}")
                 _echo_missing_dependencies(result)

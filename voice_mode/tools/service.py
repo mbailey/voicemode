@@ -242,6 +242,9 @@ async def status_service(service_name: str) -> str:
         port = 3000
         process_name = None
 
+    if service_name == "whisper" and platform.system() == "Windows":
+        process_name = "whisper-server.exe"  # psutil reports the .exe suffix
+
     status, proc = check_service_status(port, process_name=process_name)
 
     if status == "initializing":
@@ -450,6 +453,11 @@ async def start_service(service_name: str) -> str:
                 error = result.stderr or result.stdout
                 return f"❌ Failed to start {service_name}: {error}"
     
+    elif system == "Windows" and service_name == "whisper":
+        from voice_mode.utils.services import whisper_windows as ww
+        ok, message = await asyncio.to_thread(ww.start_server)
+        return f"{'✅' if ok else '❌'} {message}"
+
     # Fallback to direct process start
     config_vars = get_service_config_vars(service_name)
     if service_name == "whisper":
@@ -631,7 +639,7 @@ async def stop_service(service_name: str) -> str:
                 error = result.stderr or result.stdout
                 return f"❌ Failed to stop {service_name}: {error}"
 
-    # Fallback to process termination
+    # Fallback to process termination (also the Windows path: by port)
     proc = find_process_by_port(port)
     if not proc:
         return f"{service_name.capitalize()} is not running"
@@ -673,6 +681,18 @@ async def enable_service(service_name: str) -> str:
     Uses create_service_file() as single source of truth for service file generation.
     """
     system = platform.system()
+
+    if system == "Windows" and service_name == "whisper":
+        from voice_mode.utils.services import whisper_windows as ww
+        from voice_mode.utils.services.whisper_helpers import find_whisper_server
+        if not find_whisper_server():
+            return "❌ whisper-server not found. Run `voicemode service install whisper` first."
+        try:
+            command = ww.enable_autostart()
+        except OSError as e:
+            return f"❌ Failed to enable whisper at login: {e}"
+        started = await start_service("whisper")
+        return f"✅ Whisper will start at login (HKCU Run: {ww.RUN_VALUE_NAME}).\nCommand: {command}\n{started}"
 
     try:
         # Create service file using the unified function
@@ -764,6 +784,16 @@ async def disable_service(service_name: str) -> str:
     # Map service name to file name (voicemode uses "serve" in file names)
     file_name = "serve" if service_name == "voicemode" else service_name
 
+    if system == "Windows" and service_name == "whisper":
+        from voice_mode.utils.services import whisper_windows as ww
+        try:
+            removed = ww.disable_autostart()
+        except OSError as e:
+            return f"❌ Failed to disable whisper at login: {e}"
+        stopped = await stop_service("whisper")
+        head = "✅ Whisper start at login removed" if removed else "Whisper was not set to start at login"
+        return f"{head}\n{stopped}"
+
     try:
         if system == "Darwin":
             plist_path = Path.home() / "Library" / "LaunchAgents" / f"com.voicemode.{file_name}.plist"
@@ -829,6 +859,19 @@ async def view_logs(service_name: str, lines: Optional[int] = None) -> str:
     log_name = "serve" if service_name == "voicemode" else service_name
 
     try:
+        if system == "Windows":
+            # Windows services write plain log files (see whisper_windows.start_server)
+            log_dir = Path.home() / ".voicemode" / "logs" / log_name
+            logs = []
+            for label, fname in (("stdout", f"{log_name}.out.log"), ("stderr", f"{log_name}.err.log")):
+                path = log_dir / fname
+                if path.exists():
+                    tail = path.read_text(errors="replace").splitlines()[-lines:]
+                    if tail:
+                        logs.append(f"=== {label} (last {len(tail)} lines) ===")
+                        logs.extend(tail)
+            return "\n".join(logs) if logs else f"No logs found for {service_name}"
+
         if system == "Darwin":
             # Use log show command
             if service_name == "voicemode":

@@ -342,6 +342,56 @@ exec "$SERVER_BIN" \\
     return result
 
 
+async def _install_whisper_windows(
+    install_dir: Optional[str],
+    model: str,
+    no_model: bool,
+    force_reinstall: bool,
+    version: str,
+    skip_core_ml: bool,
+) -> Dict[str, Any]:
+    """Windows install: prebuilt whisper-server.exe plus the model. No admin, no compiler.
+
+    ``version`` pins a whisper.cpp release tag (e.g. ``b5907``); ``latest``
+    picks the newest release that ships the Windows zip.
+    """
+    from voice_mode.utils.services import whisper_windows as ww
+
+    base = Path(os.path.expanduser(install_dir)) if install_dir else ww.whisper_dir()
+    bin_dir = base / "bin"
+    exe = bin_dir / ww.SERVER_EXE
+
+    result: Dict[str, Any] = {"success": True, "install_path": str(base)}
+    # Only our own layout counts as installed. A zip unpacked by hand into
+    # bin/Release is still found at start time (find_whisper_server), but it is
+    # not a record of what this command installed, so it must not turn the
+    # install into a silent no-op.
+    if exe.exists() and not force_reinstall:
+        result["already_installed"] = True
+        result["version"] = ww.installed_release(bin_dir)
+        result["message"] = "whisper-server already installed (use --force to reinstall)."
+    else:
+        pin = None if version in ("latest", "", None) else version
+        installed = await asyncio.to_thread(ww.install_prebuilt, bin_dir, pin)
+        if not installed["success"]:
+            return installed
+        result.update(version=installed["tag"], message=f"Installed whisper.cpp {installed['tag']} ({installed['asset']}).")
+
+    if not no_model:
+        download = await download_whisper_model(
+            model=model, models_dir=base / "models", force_download=False,
+            skip_core_ml=skip_core_ml,
+        )
+        if not download.get("success"):
+            return {"success": False, "error": download.get("error", "Model download failed")}
+        result["model_path"] = download["path"]
+
+    if not ww.find_ffmpeg_dir():
+        result["warnings"] = ["ffmpeg not found; whisper-server --convert needs it. "
+                              "Install with: winget install Gyan.FFmpeg"]
+    return result
+
+
 async def install_whisper(
     install_dir: Optional[str] = None,
     model: str = DEFAULT_WHISPER_MODEL,
@@ -389,6 +439,14 @@ async def install_whisper(
                             "for GPU architecture options (cudaArch)."
                 }
             }
+
+        # Windows has no compiler by default: use the prebuilt release binary.
+        if platform.system() == "Windows":
+            return await _install_whisper_windows(
+                install_dir=install_dir, model=model, no_model=no_model,
+                force_reinstall=force_reinstall, version=version,
+                skip_core_ml=skip_core_ml,
+            )
 
         # Check whisper build dependencies (unless skipped)
         if not skip_deps:

@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Local Whisper now installs and runs on native Windows, with no compiler and no
+  admin rights. `voicemode service install whisper` downloads the prebuilt
+  `whisper-server.exe` from the whisper.cpp GitHub releases (newest release that
+  ships the Windows build, checked against its published SHA-256) plus the model;
+  pin a release with `--version <tag>`. `voicemode service start|stop|status|logs
+  whisper` manage it (hidden, bound to 127.0.0.1), and `service enable|disable
+  whisper` add or remove a per-user start-at-login entry. CPU only; GPU builds are
+  not supported on Windows. Needs ffmpeg on PATH (`winget install Gyan.FFmpeg`).
+
 - `uvx voice-mode-install` now runs on native Windows instead of stopping with
   "Unsupported operating system: windows". It installs ffmpeg with winget, then
   VoiceMode with `uv tool install`. The local Whisper and Kokoro services are not

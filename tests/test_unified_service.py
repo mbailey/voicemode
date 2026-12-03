@@ -70,6 +70,7 @@ class TestUnifiedServiceTool:
     async def test_start_whisper_service(self):
         """Test starting whisper service"""
         with patch('voice_mode.tools.service.find_process_by_port', side_effect=[None, MagicMock()]), \
+             patch('voice_mode.tools.service.platform.system', return_value='Linux'), \
              patch('voice_mode.tools.service.find_whisper_server', return_value="/path/to/whisper-server"), \
              patch('voice_mode.tools.service.find_whisper_model', return_value="/path/to/model.bin"), \
              patch('subprocess.Popen') as mock_popen, \
@@ -93,6 +94,7 @@ class TestUnifiedServiceTool:
     async def test_start_whisper_missing_binary(self):
         """Test starting whisper when binary is missing"""
         with patch('voice_mode.tools.service.find_process_by_port', return_value=None), \
+             patch('voice_mode.tools.service.platform.system', return_value='Linux'), \
              patch('voice_mode.tools.service.find_whisper_server', return_value=None), \
              patch('pathlib.Path.exists', return_value=False):
             result = await service("whisper", "start")
