@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `voice_statistics_export` no longer hangs the server. Exporting the session statistics waited on a lock it already held, so the call never returned.
 - Tool selection now loads exactly the tools configured: naming one `whisper_*` tool in `VOICEMODE_TOOLS_ENABLED` no longer loads the other whisper tools as well. (VM-2725)
 
 ### Removed
