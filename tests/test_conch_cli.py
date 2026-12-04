@@ -445,7 +445,7 @@ class TestBump:
         Conch.LOCK_FILE.write_text(json.dumps({
             "pid": 2147480000, "agent": "ghost", "session_id": "g",
             "acquired": "2020-01-01T00:00:00", "held": False,
-        }))
+        }), encoding="utf-8")
         result = runner.invoke(conch, ["bump"])
         assert result.exit_code != 0
         assert "release" in result.output.lower()

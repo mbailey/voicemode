@@ -86,7 +86,7 @@ async def test_voice_md_has_required_keys(tmp_voicemode, stub_wav):
     ):
         await clone_add("testfoo", str(stub_wav))
 
-    voice_md = (voices_dir / "testfoo" / "voice.md").read_text()
+    voice_md = (voices_dir / "testfoo" / "voice.md").read_text(encoding="utf-8")
     assert voice_md.startswith("---\n")
     front_matter, _, body = voice_md.partition("\n---\n")
     front_matter = front_matter.lstrip("-").lstrip("\n")
@@ -119,7 +119,7 @@ async def test_clone_add_writes_default_txt_sidecar(tmp_voicemode, stub_wav):
     assert result["success"] is True
     sidecar = voices_dir / "testfoo" / "default.txt"
     assert sidecar.exists()
-    assert sidecar.read_text().strip() == "this is the transcript"
+    assert sidecar.read_text(encoding="utf-8").strip() == "this is the transcript"
 
 
 @pytest.mark.asyncio
@@ -134,7 +134,7 @@ async def test_voices_json_points_at_per_voice_default_wav(tmp_voicemode, stub_w
     ):
         await clone_add("testfoo", str(stub_wav))
 
-    data = json.loads(tmp_voicemode["voices_json"].read_text())
+    data = json.loads(tmp_voicemode["voices_json"].read_text(encoding="utf-8"))
     assert "testfoo" in data["voices"]
     assert data["voices"]["testfoo"]["ref_audio"].endswith("testfoo/default.wav")
 
@@ -196,7 +196,7 @@ async def test_clone_add_preserves_other_voices_json_entries(
             }
         }
     }
-    tmp_voicemode["voices_json"].write_text(json.dumps(pre_existing))
+    tmp_voicemode["voices_json"].write_text(json.dumps(pre_existing), encoding="utf-8")
 
     with patch(
         "voice_mode.tools.impressions.profiles._normalise_audio",
@@ -207,7 +207,7 @@ async def test_clone_add_preserves_other_voices_json_entries(
     ):
         await clone_add("testfoo", str(stub_wav))
 
-    data = json.loads(tmp_voicemode["voices_json"].read_text())
+    data = json.loads(tmp_voicemode["voices_json"].read_text(encoding="utf-8"))
     assert "alice" in data["voices"]
     assert data["voices"]["alice"]["ref_audio"] == "alice.wav"
     assert "testfoo" in data["voices"]

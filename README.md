@@ -82,7 +82,7 @@ For manual setup, see the [Getting Started Guide](docs/tutorials/getting-started
 
 ## Compatibility
 
-**Platforms:** Linux, macOS, Windows (native or WSL), NixOS
+**Platforms:** Linux, macOS, Windows (native — see [Windows](#windows-native) — or WSL), NixOS
 **Python:** 3.10-3.14
 
 ## Configuration
@@ -150,6 +150,28 @@ sudo dnf install alsa-lib-devel ffmpeg gcc portaudio portaudio-devel python3-dev
 ```bash
 brew install ffmpeg node portaudio
 ```
+
+#### Windows (native)
+
+The installer uses winget (built into Windows 10 1809+ and Windows 11) and needs
+no compiler and no admin rights:
+
+```powershell
+winget install --id astral-sh.uv -e         # uv / uvx, if you don't have it
+winget install --id Gyan.FFmpeg -e          # audio processing
+winget install --id eSpeak-NG.eSpeak-NG -e  # only for local Kokoro TTS
+uvx voice-mode-install --yes                # or install each service:
+voicemode service install whisper           # prebuilt whisper.cpp from its GitHub releases
+voicemode service install kokoro            # CPU-only Kokoro in its own Python 3.12 venv
+voicemode service enable whisper            # start at login (per-user, no admin)
+voicemode service enable kokoro
+```
+
+PortAudio ships inside the `sounddevice` wheel, so there is nothing else to
+install. Local services listen on 127.0.0.1 only and run without a console
+window; logs are in `~/.voicemode/logs/<service>/`. GPU builds are not
+supported on Windows. The control channel (`voicemode control`) needs Unix
+sockets and is unavailable on native Windows; everything else works.
 
 #### NixOS
 

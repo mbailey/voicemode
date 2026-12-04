@@ -42,7 +42,7 @@ def test_a_failed_delete_does_not_raise(monkeypatch, tmp_path):
 
 
 def test_no_temp_file_is_deleted_while_open():
-    source = (Path(__file__).resolve().parent.parent / "voice_mode" / "core.py").read_text()
+    source = (Path(__file__).resolve().parent.parent / "voice_mode" / "core.py").read_text(encoding="utf-8")
     assert "os.unlink(tmp_file.name)" not in source
 
 

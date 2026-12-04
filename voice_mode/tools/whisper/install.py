@@ -27,7 +27,7 @@ from voice_mode.utils.migration_helpers import auto_migrate_if_needed
 from voice_mode.utils.gpu_detection import detect_gpu
 from voice_mode.utils.coerce import coerce_bool
 from voice_mode.utils.services.checkout_guard import (
-    WHISPER_UPSTREAMS, check_own_checkout, git_env
+    WHISPER_UPSTREAMS, check_own_checkout, git_env, rmtree_checkout
 )
 
 logger = logging.getLogger("voicemode")
@@ -61,7 +61,7 @@ def _nvcc_max_gcc_major() -> Optional[int]:
         return None
     header = Path(nvcc).resolve().parent.parent / "include" / "crt" / "host_config.h"
     try:
-        text = header.read_text(errors="ignore")
+        text = header.read_text(errors="ignore", encoding="utf-8")
     except OSError:
         return None
     match = re.search(r"gcc versions later than (\d+)", text)
@@ -191,11 +191,11 @@ async def update_whisper_service_files(
     source_template = Path(__file__).parent.parent.parent.parent / "templates" / "scripts" / "start-whisper-server.sh"
     if source_template.exists():
         logger.info(f"Loading template from source: {source_template}")
-        template_content = source_template.read_text()
+        template_content = source_template.read_text(encoding="utf-8")
     else:
         try:
             template_resource = files("voice_mode.templates.scripts").joinpath("start-whisper-server.sh")
-            template_content = template_resource.read_text()
+            template_content = template_resource.read_text(encoding="utf-8")
             logger.info("Loaded template from package resources")
         except Exception as e:
             logger.warning(f"Failed to load template script: {e}. Using fallback inline script.")
@@ -285,7 +285,7 @@ exec "$SERVER_BIN" \\
 """
     
     start_script_path = os.path.join(bin_dir, "start-whisper-server.sh")
-    with open(start_script_path, 'w') as f:
+    with open(start_script_path, 'w', encoding="utf-8") as f:
         f.write(template_content)
     os.chmod(start_script_path, 0o755)
     
@@ -308,7 +308,7 @@ exec "$SERVER_BIN" \\
                 pass
 
         service_path.parent.mkdir(parents=True, exist_ok=True)
-        service_path.write_text(content)
+        service_path.write_text(content, encoding="utf-8")
 
         result["success"] = True
         result["updated"] = True
@@ -339,6 +339,56 @@ exec "$SERVER_BIN" \\
         result["success"] = False
         result["error"] = str(e)
 
+    return result
+
+
+async def _install_whisper_windows(
+    install_dir: Optional[str],
+    model: str,
+    no_model: bool,
+    force_reinstall: bool,
+    version: str,
+    skip_core_ml: bool,
+) -> Dict[str, Any]:
+    """Windows install: prebuilt whisper-server.exe plus the model. No admin, no compiler.
+
+    ``version`` pins a whisper.cpp release tag (e.g. ``b5907``); ``latest``
+    picks the newest release that ships the Windows zip.
+    """
+    from voice_mode.utils.services import whisper_windows as ww
+
+    base = Path(os.path.expanduser(install_dir)) if install_dir else ww.whisper_dir()
+    bin_dir = base / "bin"
+    exe = bin_dir / ww.SERVER_EXE
+
+    result: Dict[str, Any] = {"success": True, "install_path": str(base)}
+    # Only our own layout counts as installed. A zip unpacked by hand into
+    # bin/Release is still found at start time (find_whisper_server), but it is
+    # not a record of what this command installed, so it must not turn the
+    # install into a silent no-op.
+    if exe.exists() and not force_reinstall:
+        result["already_installed"] = True
+        result["version"] = ww.installed_release(bin_dir)
+        result["message"] = "whisper-server already installed (use --force to reinstall)."
+    else:
+        pin = None if version in ("latest", "", None) else version
+        installed = await asyncio.to_thread(ww.install_prebuilt, bin_dir, pin)
+        if not installed["success"]:
+            return installed
+        result.update(version=installed["tag"], message=f"Installed whisper.cpp {installed['tag']} ({installed['asset']}).")
+
+    if not no_model:
+        download = await download_whisper_model(
+            model=model, models_dir=base / "models", force_download=False,
+            skip_core_ml=skip_core_ml,
+        )
+        if not download.get("success"):
+            return {"success": False, "error": download.get("error", "Model download failed")}
+        result["model_path"] = download["path"]
+
+    if not ww.find_ffmpeg_dir():
+        result["warnings"] = ["ffmpeg not found; whisper-server --convert needs it. "
+                              "Install with: winget install Gyan.FFmpeg"]
     return result
 
 
@@ -389,6 +439,14 @@ async def install_whisper(
                             "for GPU architecture options (cudaArch)."
                 }
             }
+
+        # Windows has no compiler by default: use the prebuilt release binary.
+        if platform.system() == "Windows":
+            return await _install_whisper_windows(
+                install_dir=install_dir, model=model, no_model=no_model,
+                force_reinstall=force_reinstall, version=version,
+                skip_core_ml=skip_core_ml,
+            )
 
         # Check whisper build dependencies (unless skipped)
         if not skip_deps:
@@ -641,7 +699,7 @@ async def install_whisper(
             if refusal:
                 return {"success": False, "error": refusal}
             logger.info(f"Removing existing installation at {install_dir}")
-            shutil.rmtree(install_dir)
+            rmtree_checkout(install_dir)
         
         # Clone whisper.cpp if not exists
         if not os.path.exists(install_dir):
@@ -652,7 +710,7 @@ async def install_whisper(
             # Checkout the specific version
             if not checkout_version(Path(install_dir), version):
                 if check_own_checkout(install_dir, WHISPER_UPSTREAMS) is None:
-                    shutil.rmtree(install_dir)
+                    rmtree_checkout(install_dir)
                 return {
                     "success": False,
                     "error": f"Failed to checkout version {version}"

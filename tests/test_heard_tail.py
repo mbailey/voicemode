@@ -37,7 +37,7 @@ def test_follow_picks_up_new_lines_and_crosses_midnight(base):
     d = heard.log_dir()
     d.mkdir(parents=True)
     yday = heard.log_path(date.today() - timedelta(days=1))
-    yday.write_text(json.dumps({"seq": 5, "kind": "turn", "text": "late", "source": "mic"}) + "\n")
+    yday.write_text(json.dumps({"seq": 5, "kind": "turn", "text": "late", "source": "mic"}) + "\n", encoding="utf-8")
     polls = {"n": 0}
 
     def stop():

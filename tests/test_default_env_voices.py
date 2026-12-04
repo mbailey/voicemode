@@ -11,8 +11,10 @@ These tests run the REAL loader against the REAL generated template so the
 trap cannot silently return.
 """
 
+import contextlib
 import os
 import pathlib
+import sys
 import pytest
 from unittest.mock import patch
 
@@ -38,7 +40,15 @@ def fresh_install(tmp_path, monkeypatch):
 
     monkeypatch.chdir(cwd)
     try:
-        with patch.object(pathlib.Path, "home", return_value=home):
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(patch.object(pathlib.Path, "home", return_value=home))
+            if sys.platform == "win32":
+                # pytest's tmp dir lives under the REAL user profile on Windows
+                # (C:\Users\<u>\AppData\Local\Temp), so the loader's walk up from
+                # the cwd would find the developer's real ~/.voicemode/voicemode.env
+                # and skip generating the default. Root the walk at the drive root.
+                stack.enter_context(patch.object(
+                    pathlib.Path, "cwd", return_value=pathlib.Path(cwd.anchor) / "vm-fresh-install"))
             load_voicemode_env()
             yield home
     finally:
@@ -88,7 +98,7 @@ PARAKEET_LINES = (
 
 
 def _generated_lines(home):
-    return (home / ".voicemode" / "voicemode.env").read_text().splitlines()
+    return (home / ".voicemode" / "voicemode.env").read_text(encoding="utf-8").splitlines()
 
 
 def test_parakeet_example_is_present_and_commented(fresh_install):
@@ -111,10 +121,10 @@ def test_parakeet_example_does_not_change_fresh_install_stt(fresh_install):
 def test_parakeet_example_parses_when_uncommented(fresh_install):
     """Uncomment the example and the REAL loader yields exactly the documented values."""
     env_file = fresh_install / ".voicemode" / "voicemode.env"
-    text = env_file.read_text()
+    text = env_file.read_text(encoding="utf-8")
     for setting in PARAKEET_LINES:
         text = text.replace(f"# {setting}", setting)
-    env_file.write_text(text)
+    env_file.write_text(text, encoding="utf-8")
 
     load_voicemode_env()
 

@@ -20,7 +20,7 @@ def log(tmp_path, monkeypatch):
 
 def lines(d):
     files = list(d.glob("heard_*.jsonl"))
-    return [json.loads(l) for f in files for l in f.read_text().splitlines()]
+    return [json.loads(l) for f in files for l in f.read_text(encoding="utf-8").splitlines()]
 
 
 def test_a_reply_is_one_turn_via_converse(log):

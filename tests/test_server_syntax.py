@@ -30,7 +30,7 @@ class TestServerSyntax:
     
     def test_module_syntax(self, server_path):
         """Test that the module has valid Python syntax"""
-        with open(server_path, 'r') as f:
+        with open(server_path, 'r', encoding="utf-8") as f:
             content = f.read()
         
         # Try to parse it as AST
@@ -41,7 +41,7 @@ class TestServerSyntax:
     
     def test_module_imports(self, server_path):
         """Test that all imports in the module are valid"""
-        with open(server_path, 'r') as f:
+        with open(server_path, 'r', encoding="utf-8") as f:
             content = f.read()
         
         # Extract imports
@@ -62,7 +62,7 @@ class TestServerSyntax:
     
     def test_logger_initialization_order(self, server_path):
         """Test that logger is initialized before being used"""
-        with open(server_path, 'r') as f:
+        with open(server_path, 'r', encoding="utf-8") as f:
             content = f.read()
         
         lines = content.split('\n')
@@ -104,7 +104,7 @@ class TestServerSyntax:
     
     def test_indentation_errors(self, server_path):
         """Test for common indentation errors"""
-        with open(server_path, 'r') as f:
+        with open(server_path, 'r', encoding="utf-8") as f:
             content = f.read()
         
         # Extract Python code
@@ -142,7 +142,7 @@ class TestServerSyntax:
     
     def test_critical_functions_exist(self, server_path):
         """Test that critical functions are defined"""
-        with open(server_path, 'r') as f:
+        with open(server_path, 'r', encoding="utf-8") as f:
             content = f.read()
         
         # Check that key modules are imported (functions are now in separate modules)
@@ -191,7 +191,7 @@ class TestServerStructure:
     @pytest.fixture
     def server_content(self, server_path):
         """Get the server module content"""
-        with open(server_path, 'r') as f:
+        with open(server_path, 'r', encoding="utf-8") as f:
             return f.read()
     
     def test_imports_at_top(self, server_content):

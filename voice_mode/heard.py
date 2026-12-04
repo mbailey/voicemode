@@ -10,7 +10,7 @@ removed; a correction is a new line.
 Every writer (``listen``, ``converse``, kin's Delta bridge) writes the same
 shape through the same contract, so one reader serves every source:
 
-1. take an exclusive ``flock`` on ``heard.lock`` beside the logs (one lock
+1. take an exclusive lock (``flock``; ``msvcrt.locking`` on Windows) on ``heard.lock`` beside the logs (one lock
    for every day's file, so two writers either side of midnight cannot mint
    the same ``seq``);
 2. ``seq`` = the last ``seq`` in the newest ``heard_*.jsonl`` + 1. It keeps
@@ -29,13 +29,54 @@ start fast and never fail on an import.
 from __future__ import annotations
 
 import errno
-import fcntl
 import json
 import os
+import sys
 import time
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Iterable, Optional
+
+
+# Cross-platform exclusive lock. Inlined (not voice_mode.file_lock) because this
+# file must stay stdlib-only and standalone: the ride-along hook runs it as a script.
+_O_BINARY = getattr(os, "O_BINARY", 0)  # Windows: no newline translation
+
+if sys.platform == "win32":
+    import msvcrt
+
+    _LOCK_BYTE = 0x7FFF0000  # far past any payload; Windows region locks are mandatory
+
+    def lock_exclusive(fd: int, blocking: bool = False) -> None:
+        prev = os.lseek(fd, 0, os.SEEK_CUR)
+        os.lseek(fd, _LOCK_BYTE, os.SEEK_SET)
+        try:
+            if blocking:
+                while True:  # LK_LOCK gives up after ~10s; flock waits forever
+                    try:
+                        msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                        return
+                    except OSError:
+                        continue
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        finally:
+            os.lseek(fd, prev, os.SEEK_SET)
+
+    def unlock(fd: int) -> None:
+        prev = os.lseek(fd, 0, os.SEEK_CUR)
+        os.lseek(fd, _LOCK_BYTE, os.SEEK_SET)
+        try:
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        finally:
+            os.lseek(fd, prev, os.SEEK_SET)
+else:
+    import fcntl
+
+    def lock_exclusive(fd: int, blocking: bool = False) -> None:
+        fcntl.flock(fd, fcntl.LOCK_EX if blocking else fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def unlock(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_UN)
 
 SCHEMA = 1
 
@@ -186,9 +227,9 @@ def append(kind: str,
 
     d = directory or log_dir()
     d.mkdir(parents=True, exist_ok=True)
-    lock_fd = os.open(str(d / LOCK_NAME), os.O_RDWR | os.O_CREAT, 0o600)
+    lock_fd = os.open(str(d / LOCK_NAME), os.O_RDWR | os.O_CREAT | _O_BINARY, 0o600)
     try:
-        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        lock_exclusive(lock_fd, blocking=True)
         record = _clean({
             "ts": _now_iso(),
             "seq": last_seq(d) + 1,
@@ -205,7 +246,7 @@ def append(kind: str,
         })
         line = (json.dumps(record, ensure_ascii=False) + "\n").encode("utf-8")
         path = log_path(directory=d)
-        fd = os.open(str(path), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        fd = os.open(str(path), os.O_WRONLY | os.O_APPEND | os.O_CREAT | _O_BINARY, 0o600)
         try:
             written = os.write(fd, line)
             if written != len(line):  # never seen on a local disk; say so if it is
@@ -214,7 +255,7 @@ def append(kind: str,
             os.close(fd)
         return record
     finally:
-        fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        unlock(lock_fd)
         os.close(lock_fd)
 
 
@@ -369,7 +410,7 @@ class Cursor:
 def load_cursor(session: str, directory: Optional[Path] = None) -> Optional[Cursor]:
     path = (directory or cursor_dir()) / _session_file_name(session)
     try:
-        raw = json.loads(path.read_text())
+        raw = json.loads(path.read_text(encoding="utf-8"))
         return Cursor(int(raw["seq"]), raw.get("file"), int(raw.get("offset") or 0))
     except FileNotFoundError:
         return None
@@ -382,7 +423,7 @@ def save_cursor(session: str, cursor: Cursor, directory: Optional[Path] = None) 
     d.mkdir(parents=True, exist_ok=True)
     path = d / _session_file_name(session)
     tmp = path.with_name(path.name + f".tmp{os.getpid()}")
-    tmp.write_text(cursor.to_json() + "\n")
+    tmp.write_text(cursor.to_json() + "\n", encoding="utf-8")
     os.replace(tmp, path)
 
 
@@ -395,13 +436,15 @@ class _SessionLock:
         self.path = d / (_session_file_name(session) + ".lock")
         self.timeout = timeout
         self.fd: Optional[int] = None
+        self.held = False
 
     def __enter__(self) -> bool:
-        self.fd = os.open(str(self.path), os.O_RDWR | os.O_CREAT, 0o600)
+        self.fd = os.open(str(self.path), os.O_RDWR | os.O_CREAT | _O_BINARY, 0o600)
         deadline = time.monotonic() + self.timeout
         while True:
             try:
-                fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                lock_exclusive(self.fd, blocking=False)
+                self.held = True
                 return True
             except OSError as e:
                 if e.errno not in (errno.EAGAIN, errno.EACCES, errno.EWOULDBLOCK):
@@ -413,10 +456,12 @@ class _SessionLock:
     def __exit__(self, *exc) -> None:
         if self.fd is not None:
             try:
-                fcntl.flock(self.fd, fcntl.LOCK_UN)
+                if self.held:  # Windows raises when unlocking a region we never held
+                    unlock(self.fd)
             finally:
                 os.close(self.fd)
                 self.fd = None
+                self.held = False
 
 
 def advance_cursor(session: str, seq: int, directory: Optional[Path] = None,

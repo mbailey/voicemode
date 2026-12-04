@@ -13,7 +13,7 @@ class TestMakefilePortability:
         """Test that all sed commands use portable syntax."""
         makefile_path = Path(__file__).parent.parent / "Makefile"
         
-        with open(makefile_path, 'r') as f:
+        with open(makefile_path, 'r', encoding="utf-8") as f:
             makefile_content = f.read()
         
         # Check for problematic sed -i usage (without .bak)
@@ -54,7 +54,7 @@ class TestMakefilePortability:
         """Test that date commands in Makefile are portable."""
         makefile_path = Path(__file__).parent.parent / "Makefile"
         
-        with open(makefile_path, 'r') as f:
+        with open(makefile_path, 'r', encoding="utf-8") as f:
             makefile_content = f.read()
         
         # GNU date uses different flags than BSD date

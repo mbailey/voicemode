@@ -249,7 +249,7 @@ class TestConchDeadlockSafetyNetStatusFix:
         assert ConchQueue.granted_to() == "sess-a"
         gf = ConchQueue._grant_file()
         import json
-        grant_payload = json.loads(gf.read_text())
+        grant_payload = json.loads(gf.read_text(encoding="utf-8"))
         assert grant_payload.get("granted_at") is not None, (
             "the grant must carry a granted_at timestamp for the TTL "
             "safety net to judge its age"

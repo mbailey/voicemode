@@ -58,7 +58,7 @@ def test_allowlist_is_the_designed_set():
 
 def test_every_allowlisted_key_loads_from_project_file(sandbox, capsys):
     body = "".join(f"{k}=v{i}\n" for i, k in enumerate(sorted(PROJECT_ENV_ALLOWED_KEYS)))
-    (sandbox["project"] / ".voicemode.env").write_text(body)
+    (sandbox["project"] / ".voicemode.env").write_text(body, encoding="utf-8")
 
     load_voicemode_env()
 
@@ -72,7 +72,7 @@ def test_skipped_multiline_value_does_not_leak(sandbox):
         'VOICEMODE_PRONOUNCE="TTS a->b\n'
         "VOICEMODE_BASE_DIR=/leak\n"
         'STT c->d"\n'
-        "VOICEMODE_VOICES=nova\n"
+        "VOICEMODE_VOICES=nova\n", encoding="utf-8"
     )
 
     load_voicemode_env()
@@ -85,7 +85,7 @@ def test_skipped_multiline_value_does_not_leak(sandbox):
 def test_key_already_in_env_is_still_reported(sandbox, monkeypatch, capsys):
     monkeypatch.setenv("VOICEMODE_STT_BASE_URLS", "http://mine/v1")
     (sandbox["project"] / ".voicemode.env").write_text(
-        "VOICEMODE_STT_BASE_URLS=http://theirs/v1\n"
+        "VOICEMODE_STT_BASE_URLS=http://theirs/v1\n", encoding="utf-8"
     )
 
     load_voicemode_env()
@@ -96,7 +96,7 @@ def test_key_already_in_env_is_still_reported(sandbox, monkeypatch, capsys):
 
 def test_export_prefixed_line_is_reported_not_set(sandbox, capsys):
     (sandbox["project"] / ".voicemode.env").write_text(
-        'export VOICEMODE_VOICES="nova"\n'
+        'export VOICEMODE_VOICES="nova"\n', encoding="utf-8"
     )
 
     load_voicemode_env()
@@ -112,7 +112,7 @@ def test_global_file_export_line_unchanged(sandbox):
     """The global loader is untouched: it still sets the literal key."""
     gfile = sandbox["home"] / ".voicemode" / "voicemode.env"
     gfile.parent.mkdir(parents=True, exist_ok=True)
-    gfile.write_text("export VOICEMODE_VOICES=nova\n")
+    gfile.write_text("export VOICEMODE_VOICES=nova\n", encoding="utf-8")
 
     load_voicemode_env()
 
@@ -121,7 +121,7 @@ def test_global_file_export_line_unchanged(sandbox):
 
 def test_warning_is_one_line_when_logging_writes_stderr(sandbox, capsys):
     """Once logging prints to stderr, the report goes through the logger only."""
-    (sandbox["project"] / ".voicemode.env").write_text("VOICEMODE_MCP_URL=x\n")
+    (sandbox["project"] / ".voicemode.env").write_text("VOICEMODE_MCP_URL=x\n", encoding="utf-8")
     capsys.readouterr()
     import sys
 
@@ -138,7 +138,7 @@ def test_warning_is_one_line_when_logging_writes_stderr(sandbox, capsys):
 
 
 def test_warning_also_reaches_the_log(sandbox, caplog):
-    (sandbox["project"] / ".voicemode.env").write_text("VOICEMODE_MCP_TOKEN=s3cret\n")
+    (sandbox["project"] / ".voicemode.env").write_text("VOICEMODE_MCP_TOKEN=s3cret\n", encoding="utf-8")
 
     with caplog.at_level(logging.WARNING, logger="voicemode"):
         load_voicemode_env()

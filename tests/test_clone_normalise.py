@@ -13,7 +13,7 @@ EXPECTED_FFMPEG_ARGS = [
     "ffmpeg",
     "-y",
     "-i",
-    "/tmp/in.wav",
+    str(Path("/tmp/in.wav")),
     "-ac",
     "1",
     "-ar",
@@ -22,7 +22,7 @@ EXPECTED_FFMPEG_ARGS = [
     "s16",
     "-af",
     "loudnorm=I=-16:TP=-1.5:LRA=11",
-    "/tmp/out.wav",
+    str(Path("/tmp/out.wav")),
 ]
 
 

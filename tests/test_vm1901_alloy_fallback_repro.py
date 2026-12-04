@@ -35,6 +35,7 @@ SYNTAX  — colon selector (``aubrey-plaza:2``) is reserved, not implemented
           unresolvable name — confirmed via the bracket form working.
 """
 
+from pathlib import Path
 import importlib
 import logging
 
@@ -59,7 +60,7 @@ def _make_voice(parent, name, wav_bytes=b"riff", txt="transcript"):
     d = parent / name
     d.mkdir(parents=True)
     (d / "default.wav").write_bytes(wav_bytes)
-    (d / "default.txt").write_text(txt)
+    (d / "default.txt").write_text(txt, encoding="utf-8")
     return d
 
 
@@ -189,7 +190,7 @@ class TestMouth1BareContainer:
         cast and resolves — Mike's ruling: casts are first-class, not an
         error case."""
         (container_voices_dir / "secretary" / "voice.md").write_text(
-            "---\ndefault: lee-holloway\n---\n"
+            "---\ndefault: lee-holloway\n---\n", encoding="utf-8"
         )
         vp = _reload_voice_profiles(container_voices_dir, monkeypatch)
         vp.load_profiles()
@@ -232,7 +233,7 @@ class TestMouth2GroupQualifiedPath:
         # The documented form now resolves (mouth 2, closed):
         p = vp.get_profile("secretary/lee-holloway")
         assert p is not None
-        assert p.ref_audio.endswith("/secretary/lee-holloway/default.wav")
+        assert Path(p.ref_audio).as_posix().endswith("/secretary/lee-holloway/default.wav")
         assert vp.is_clone_voice("secretary/lee-holloway") is True
 
         # The bare leaf name still works too (unambiguous):
@@ -248,7 +249,7 @@ class TestMouth2GroupQualifiedPath:
             "secretary/lee-holloway", vp
         )
         assert provider_type != "openai"
-        assert clone_profile.ref_audio.endswith("/secretary/lee-holloway/default.wav")
+        assert Path(clone_profile.ref_audio).as_posix().endswith("/secretary/lee-holloway/default.wav")
 
 
 # ---------------------------------------------------------------------------
@@ -386,9 +387,9 @@ def indexed_voices_dir(tmp_path):
     sam = voices / "samantha"
     sam.mkdir()
     (sam / "default.wav").write_bytes(b"riff-default")
-    (sam / "default.txt").write_text("default transcript")
+    (sam / "default.txt").write_text("default transcript", encoding="utf-8")
     (sam / "angry.wav").write_bytes(b"riff-angry")
-    (sam / "angry.txt").write_text("angry transcript")
+    (sam / "angry.txt").write_text("angry transcript", encoding="utf-8")
     return voices
 
 
@@ -426,7 +427,7 @@ class TestMouth5OutOfRangeIndex:
         vp.load_profiles()
         selected_voice, provider_type, clone_profile = _resolves_to_clone("samantha[0]", vp)
         assert provider_type != "openai"
-        assert clone_profile.ref_audio.endswith(".wav")
+        assert Path(clone_profile.ref_audio).as_posix().endswith(".wav")
 
 
 # ---------------------------------------------------------------------------
@@ -440,9 +441,9 @@ def aubrey_plaza_voices_dir(tmp_path):
     ap = voices / "aubrey-plaza"
     ap.mkdir()
     (ap / "default.wav").write_bytes(b"riff-default")
-    (ap / "default.txt").write_text("default transcript")
+    (ap / "default.txt").write_text("default transcript", encoding="utf-8")
     (ap / "next-question.wav").write_bytes(b"riff-nq")
-    (ap / "next-question.txt").write_text("next question transcript")
+    (ap / "next-question.txt").write_text("next question transcript", encoding="utf-8")
     return voices
 
 
@@ -480,7 +481,7 @@ class TestColonSyntaxNotImplemented:
         # The documented, working alternative:
         indexed = vp.get_profile("aubrey-plaza[0]")
         assert indexed is not None
-        assert indexed.ref_audio.endswith(".wav")
+        assert Path(indexed.ref_audio).as_posix().endswith(".wav")
 
     def test_colon_form_raises_before_any_endpoint_is_tried(
         self, aubrey_plaza_voices_dir, monkeypatch

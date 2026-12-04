@@ -22,6 +22,10 @@ def find_whisper_server() -> Optional[str]:
     binary_name = "whisper-server.exe" if platform.system() == "Windows" else "whisper-server"
     paths_to_check = [
         Path.home() / ".voicemode" / "services" / "whisper" / "build" / "bin" / binary_name,  # New location
+        # Windows prebuilt layout: `service install whisper` extracts to bin/;
+        # bin/Release is what extracting the release zip by hand produces.
+        Path.home() / ".voicemode" / "services" / "whisper" / "bin" / binary_name,
+        Path.home() / ".voicemode" / "services" / "whisper" / "bin" / "Release" / binary_name,
         Path.home() / ".voicemode" / "whisper.cpp" / "build" / "bin" / binary_name,  # Legacy location
         Path.home() / ".voicemode" / "whisper.cpp" / binary_name,
         Path.home() / ".voicemode" / "whisper.cpp" / ("server.exe" if platform.system() == "Windows" else "server"),

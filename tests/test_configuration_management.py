@@ -8,6 +8,8 @@ import subprocess
 import pytest
 import tempfile
 from pathlib import Path
+
+from tests.conftest import skip_on_windows
 from unittest.mock import patch, mock_open, MagicMock
 from voice_mode.tools.configuration_management import (
     update_config,
@@ -181,7 +183,7 @@ class TestWriteEnvFileCommentedDefaults:
             write_env_file(temp_file, {"VOICEMODE_WHISPER_MODEL": "large"})
 
             # Read back and verify
-            content = temp_file.read_text()
+            content = temp_file.read_text(encoding="utf-8")
             lines = content.strip().split('\n')
 
             # Should have 3 lines: comment, active value (replacing commented), other key
@@ -211,7 +213,7 @@ class TestWriteEnvFileCommentedDefaults:
             write_env_file(temp_file, {"VOICEMODE_TTS_VOICE": "nova"})
 
             # Read back and verify
-            content = temp_file.read_text()
+            content = temp_file.read_text(encoding="utf-8")
             lines = content.strip().split('\n')
 
             assert len(lines) == 2
@@ -236,7 +238,7 @@ class TestWriteEnvFileCommentedDefaults:
             write_env_file(temp_file, {"NEW_KEY": "new_value"})
 
             # Read back and verify
-            content = temp_file.read_text()
+            content = temp_file.read_text(encoding="utf-8")
 
             # Should preserve existing content
             assert "# Core Config" in content
@@ -265,7 +267,7 @@ class TestWriteEnvFileCommentedDefaults:
             write_env_file(temp_file, {"VOICEMODE_DEBUG": "true"})
 
             # Read back and verify
-            content = temp_file.read_text()
+            content = temp_file.read_text(encoding="utf-8")
 
             # All regular comments should be preserved
             assert "# This is a section header" in content
@@ -287,7 +289,7 @@ class TestWriteEnvFileCommentedDefaults:
             temp_file = Path(temp_path)
             write_env_file(temp_file, {"VOICEMODE_KOKORO_PORT": "9999"})
 
-            content = temp_file.read_text()
+            content = temp_file.read_text(encoding="utf-8")
             assert content.strip() == "VOICEMODE_KOKORO_PORT=9999"
 
         finally:
@@ -303,7 +305,7 @@ class TestWriteEnvFileCommentedDefaults:
             temp_file = Path(temp_path)
             write_env_file(temp_file, {"VOICEMODE_KOKORO_PORT": "9999"})
 
-            content = temp_file.read_text()
+            content = temp_file.read_text(encoding="utf-8")
             assert content.strip() == "VOICEMODE_KOKORO_PORT=9999"
 
         finally:
@@ -327,7 +329,7 @@ class TestWriteEnvFileCommentedDefaults:
                 "VOICEMODE_KOKORO_PORT": "9000"
             })
 
-            content = temp_file.read_text()
+            content = temp_file.read_text(encoding="utf-8")
 
             # Section comments preserved
             assert "# Whisper settings" in content
@@ -365,7 +367,7 @@ class TestWriteEnvFileCommentedDefaults:
             temp_file = Path(temp_path)
             write_env_file(temp_file, {"VOICEMODE_SOUNDFONTS_ENABLED": "true"})
 
-            content = temp_file.read_text()
+            content = temp_file.read_text(encoding="utf-8")
             # Exactly one active line
             assert content.count("\nVOICEMODE_SOUNDFONTS_ENABLED=") + \
                    content.startswith("VOICEMODE_SOUNDFONTS_ENABLED=") == 1, \
@@ -461,7 +463,7 @@ class TestMultilineValueHandling:
             # Update only OTHER_KEY, not VOICEMODE_PRONOUNCE
             write_env_file(temp_file, {"OTHER_KEY": "new_value"})
 
-            content = temp_file.read_text()
+            content = temp_file.read_text(encoding="utf-8")
 
             # Multiline value should be preserved
             assert 'VOICEMODE_PRONOUNCE="' in content
@@ -489,7 +491,7 @@ class TestMultilineValueHandling:
             new_value = "new line 1\nnew line 2"
             write_env_file(temp_file, {"VOICEMODE_PRONOUNCE": new_value})
 
-            content = temp_file.read_text()
+            content = temp_file.read_text(encoding="utf-8")
 
             # New multiline value should be properly quoted
             assert "VOICEMODE_PRONOUNCE=" in content
@@ -528,7 +530,7 @@ class TestMultilineValueHandling:
             # re-serializes every key, so a previously double-quoted value is
             # rewritten with the safe single-quote format (GHSA-h97v-r3jw-cf6f).
             # Assert on content + round-trip, not on the quote character.
-            content = temp_file.read_text()
+            content = temp_file.read_text(encoding="utf-8")
             assert "VOICEMODE_PRONOUNCE=" in content
             assert "TTS \\bJSON\\b jason" in content
 
@@ -558,6 +560,10 @@ _INJECTION_PAYLOADS = [
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="bash required")
+@skip_on_windows(
+    "sources the env file in /bin/bash; on Windows the PATH `bash` is the WSL "
+    "launcher and cannot open C:\ paths"
+)
 class TestEnvValueShellSafety:
     """Regression tests for OS command injection via voicemode.env.
 
@@ -624,7 +630,7 @@ def _scripts_dir() -> Path:
 
 
 def _extract_loader(script_path: Path) -> str:
-    text = script_path.read_text()
+    text = script_path.read_text(encoding="utf-8")
     m = re.search(
         r"(# >>> voicemode_load_env_file.*?# <<< voicemode_load_env_file <<<)",
         text, re.DOTALL,
@@ -634,12 +640,16 @@ def _extract_loader(script_path: Path) -> str:
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="bash required")
+@skip_on_windows(
+    "sources the env file in /bin/bash; on Windows the PATH `bash` is the WSL "
+    "launcher and cannot open C:\ paths"
+)
 class TestStartScriptEnvLoader:
     """The start scripts must load config without `source` (GHSA-h97v-r3jw-cf6f)."""
 
     def test_scripts_do_not_source_env_file(self):
         for name in _START_SCRIPTS:
-            text = (_scripts_dir() / name).read_text()
+            text = (_scripts_dir() / name).read_text(encoding="utf-8")
             assert 'source "$VOICEMODE_DIR/voicemode.env"' not in text, name
             assert "voicemode_load_env_file" in text, name
 
@@ -652,7 +662,7 @@ class TestStartScriptEnvLoader:
     def test_loader_loads_scalars_and_neutralizes_injection(self, tmp_path):
         loader = _extract_loader(_scripts_dir() / "start-whisper-server.sh")
         loader_file = tmp_path / "loader.sh"
-        loader_file.write_text(loader + "\n")
+        loader_file.write_text(loader + "\n", encoding="utf-8")
 
         sub = tmp_path / "PWNED_SUB"
         btick = tmp_path / "PWNED_BTICK"
@@ -667,7 +677,7 @@ class TestStartScriptEnvLoader:
             f"VOICEMODE_VOICES={evil_sub}\n"
             f"VOICEMODE_EVIL={evil_btick}\n"
             'VOICEMODE_STT_PROMPT="claude CLAUDE.md Cora"\n'
-            "VOICEMODE_SERVE_SECRET='s3cr3t_AB.+/='\n"
+            "VOICEMODE_SERVE_SECRET='s3cr3t_AB.+/='\n", encoding="utf-8"
         )
         script = (
             "set -o nounset -o pipefail -o errexit\n"

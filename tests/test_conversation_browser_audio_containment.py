@@ -56,7 +56,7 @@ def test_serves_dated_and_flat_files(browser):
 
 def test_traversal_is_refused(browser, tmp_path):
     cb, audio = browser
-    (tmp_path / "vm" / "secret.txt").write_text("secret")
+    (tmp_path / "vm" / "secret.txt").write_text("secret", encoding="utf-8")
 
     # Called directly: Flask's <filename> converter already stops "/", but
     # ".." on its own must still not reach outside AUDIO_DIR.
@@ -71,6 +71,6 @@ def test_traversal_is_refused(browser, tmp_path):
 
 
 def test_debug_off_by_default():
-    source = (Path(__file__).parent.parent / "scripts" / "conversation_browser.py").read_text()
+    source = (Path(__file__).parent.parent / "scripts" / "conversation_browser.py").read_text(encoding="utf-8")
     assert "debug=True" not in source
     assert "VOICEMODE_BROWSER_DEBUG" in source

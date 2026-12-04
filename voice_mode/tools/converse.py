@@ -143,7 +143,7 @@ def _is_focus_held() -> bool:
         age = time.time() - os.path.getmtime(hold_file)
         # Read hold duration from file (written by show-me --hold)
         try:
-            with open(hold_file) as f:
+            with open(hold_file, encoding="utf-8") as f:
                 hold_seconds = float(f.read().strip())
         except (ValueError, OSError):
             hold_seconds = default_hold
@@ -544,7 +544,7 @@ def resolve_ref_text(ref_text: Optional[str]) -> Optional[str]:
     candidate = os.path.expanduser(ref_text)
     try:
         if os.path.isfile(candidate):
-            with open(candidate, "r") as fh:
+            with open(candidate, "r", encoding="utf-8") as fh:
                 return fh.read().strip()
     except OSError:
         # Fall through and treat the value as literal text.
@@ -2508,7 +2508,7 @@ def _emit_converse_state(
         state_path = BASE_DIR / "state.json"
         state_path.parent.mkdir(parents=True, exist_ok=True)
         tmp_path = state_path.with_name(f".{state_path.name}.tmp.{os.getpid()}")
-        tmp_path.write_text(json.dumps(payload, indent=2))
+        tmp_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         os.replace(tmp_path, state_path)
     except Exception as e:
         logger.debug(f"_emit_converse_state: failed to write state.json (swallowed): {e}")

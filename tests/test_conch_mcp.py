@@ -101,7 +101,7 @@ def _entry(sid):
 def _grant_file_dict():
     gf = Conch.LOCK_FILE.parent / "conch.grant"
     try:
-        return json.loads(gf.read_text())
+        return json.loads(gf.read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError, OSError):
         return None
 
@@ -503,7 +503,7 @@ class TestBump:
     async def test_bump_stale_lock_directs_to_release(self, clean_conch):
         # Lock file exists but holder is dead (unsignalable pid).
         Conch.LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
-        Conch.LOCK_FILE.write_text(json.dumps({"pid": 999999, "agent": "ghost"}))
+        Conch.LOCK_FILE.write_text(json.dumps({"pid": 999999, "agent": "ghost"}), encoding="utf-8")
         res = await call(action="bump")
         assert res["ok"] is False
         assert "release" in res["message"].lower()

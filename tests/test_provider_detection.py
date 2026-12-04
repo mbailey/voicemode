@@ -35,7 +35,7 @@ class TestProviderDetection:
         from pathlib import Path
         converse_file = Path(__file__).parent.parent / "voice_mode" / "tools" / "converse.py"
         
-        with open(converse_file, 'r') as f:
+        with open(converse_file, 'r', encoding="utf-8") as f:
             content = f.read()
         
         # Look for lines that might have duplicate conditions

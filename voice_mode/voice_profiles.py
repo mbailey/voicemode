@@ -51,8 +51,9 @@ import difflib
 import logging
 import os
 import re
+import sys
 from dataclasses import dataclass, field, replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Dict, List, Optional, Tuple
 
 import yaml
@@ -336,11 +337,11 @@ def _resolve_transcript(wav_path: Path) -> str:
     """
     same_name = wav_path.with_suffix(".txt")
     if same_name.exists():
-        return same_name.read_text().strip()
+        return same_name.read_text(encoding="utf-8").strip()
 
     fallback = wav_path.parent / "default.txt"
     if fallback.exists():
-        return fallback.read_text().strip()
+        return fallback.read_text(encoding="utf-8").strip()
 
     return _transcript_from_voice_md(wav_path.parent / "voice.md")
 
@@ -372,7 +373,7 @@ def _transcript_from_voice_md(voice_md: Path) -> str:
     if not voice_md.exists():
         return ""
     try:
-        front = _extract_frontmatter(voice_md.read_text())
+        front = _extract_frontmatter(voice_md.read_text(encoding="utf-8"))
     except OSError:
         return ""
     if front is None:
@@ -402,7 +403,7 @@ def _read_group_default(group_dir: Path) -> Optional[str]:
     if not voice_md.exists():
         return None
     try:
-        front = _extract_frontmatter(voice_md.read_text())
+        front = _extract_frontmatter(voice_md.read_text(encoding="utf-8"))
     except OSError:
         return None
     if front is None:
@@ -423,7 +424,7 @@ def _read_description(voice_dir: Path) -> str:
     """Read the optional ``description.txt`` sidecar."""
     desc_path = voice_dir / "description.txt"
     if desc_path.exists():
-        return desc_path.read_text().strip()
+        return desc_path.read_text(encoding="utf-8").strip()
     return ""
 
 
@@ -626,6 +627,22 @@ def _ensure_loaded() -> None:
         load_profiles()
 
 
+
+# Path-escape markers. On Windows the same forms also arrive with backslashes
+# (dot-backslash clip.wav) and as drive-letter or UNC paths.
+_RELATIVE_MARKERS = ("./", "../", "~") + ((".\\", "..\\") if sys.platform == "win32" else ())
+
+
+def _is_absolute_expr(expr: str) -> bool:
+    """True for an absolute filesystem path: a leading slash everywhere, plus
+    drive-letter and UNC paths where the OS says so."""
+    return expr.startswith("/") or os.path.isabs(expr)
+
+
+def _is_path_expr(expr: str) -> bool:
+    return _is_absolute_expr(expr) or expr.startswith(_RELATIVE_MARKERS)
+
+
 def parse_voice_expr(expr: str) -> Tuple[Optional[str], Optional[str]]:
     """Parse a voice expression into ``(voice_name, selector)``.
 
@@ -660,11 +677,11 @@ def parse_voice_expr(expr: str) -> Tuple[Optional[str], Optional[str]]:
     """
     if not expr:
         return None, None
-    if expr.startswith("/"):
+    if _is_absolute_expr(expr):
         return None, expr
     # Explicit-relative (./, ../) and home (~) paths → expand to an
     # absolute path and hand off to the absolute-path escape hatch.
-    if expr.startswith(("./", "../", "~")):
+    if expr.startswith(_RELATIVE_MARKERS):
         return None, os.path.abspath(os.path.expanduser(expr))
 
     m = _INDEX_RE.match(expr)
@@ -700,7 +717,11 @@ def _translate_path(local_path: Path) -> str:
         # Path isn't under VOICES_DIR — pass through untranslated
         return str(abs_local)
 
-    return str(Path(REMOTE_VOICES_DIR) / rel)
+    # The server's path is spelled in the SERVER's convention, not ours: a
+    # POSIX remote must get "/", even when this client runs on Windows.
+    if "\\" in REMOTE_VOICES_DIR or re.match(r"^[A-Za-z]:", REMOTE_VOICES_DIR):
+        return str(PureWindowsPath(REMOTE_VOICES_DIR) / rel)
+    return str(PurePosixPath(REMOTE_VOICES_DIR) / rel.as_posix())
 
 
 # ---------------------------------------------------------------------------
@@ -969,8 +990,8 @@ def resolve_voice(expr: str) -> VoiceResolution:
     if not expr:
         raise Unresolvable(expr, "empty voice expression")
 
-    if expr.startswith(("/", "./", "../", "~")):
-        selector = expr if expr.startswith("/") else os.path.abspath(os.path.expanduser(expr))
+    if _is_path_expr(expr):
+        selector = expr if _is_absolute_expr(expr) else os.path.abspath(os.path.expanduser(expr))
         clip_path = Path(selector)
         sidecar_text = _resolve_transcript(clip_path) if clip_path.exists() else ""
         profile = VoiceProfile(
@@ -979,7 +1000,7 @@ def resolve_voice(expr: str) -> VoiceResolution:
             ref_text=sidecar_text,
             model=DEFAULT_CLONE_MODEL,
             base_url=DEFAULT_CLONE_BASE_URL,
-            description="(absolute path)" if expr.startswith("/") else "(relative path)",
+            description="(absolute path)" if _is_absolute_expr(expr) else "(relative path)",
         )
         return VoiceResolution(requested=expr, resolved=selector, kind="clip", via="path-escape", profile=profile)
 

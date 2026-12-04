@@ -71,7 +71,7 @@ async def voice_mode_server(mock_openai_clients, mock_audio_functions):
     script_path = Path(__file__).parent.parent / "src" / "voice_mode" / "scripts" / "voice-mode"
     
     # Read the script content and remove the shebang and script metadata
-    with open(script_path, 'r') as f:
+    with open(script_path, 'r', encoding="utf-8") as f:
         content = f.read()
     
     # Find where the actual Python code starts (after the script metadata)
@@ -211,7 +211,7 @@ class TestConfiguration:
         script_path = Path(__file__).parent.parent / "src" / "voice_mode" / "scripts" / "voice-mode"
         
         # Read and process the script
-        with open(script_path, 'r') as f:
+        with open(script_path, 'r', encoding="utf-8") as f:
             content = f.read()
         
         lines = content.split('\n')
@@ -265,7 +265,7 @@ class TestConfiguration:
         script_path = Path(__file__).parent.parent / "src" / "voice_mode" / "scripts" / "voice-mode"
         
         # Read and process the script
-        with open(script_path, 'r') as f:
+        with open(script_path, 'r', encoding="utf-8") as f:
             content = f.read()
         
         lines = content.split('\n')

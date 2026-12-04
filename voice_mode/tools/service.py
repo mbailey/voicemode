@@ -70,7 +70,9 @@ def get_service_config_vars(service_name: str) -> Dict[str, Any]:
         if platform.system() == "Darwin":
             start_script = Path(kokoro_dir) / "start-gpu_mac.sh"
         elif platform.system() == "Windows":
-            start_script = Path(kokoro_dir) / "start-cpu.ps1"
+            # No start script: Windows launches the venv's uvicorn directly
+            # (utils/services/kokoro_windows.py).
+            start_script = None
         else:
             # On Linux, prefer GPU script if GPU is available, otherwise use CPU script
             if has_gpu_support():
@@ -140,10 +142,10 @@ async def install_voicemode_start_script() -> Dict[str, Any]:
         if not template_path.exists():
             return {"success": False, "error": f"Template not found: {template_path}"}
 
-        template_content = template_path.read_text()
+        template_content = template_path.read_text(encoding="utf-8")
 
         # Write the start script
-        with open(start_script_path, 'w') as f:
+        with open(start_script_path, 'w', encoding="utf-8") as f:
             f.write(template_content)
 
         # Make executable
@@ -181,7 +183,7 @@ def load_service_template(service_name: str) -> str:
     if not template_path.exists():
         raise FileNotFoundError(f"Service template not found: {template_path}")
 
-    return template_path.read_text()
+    return template_path.read_text(encoding="utf-8")
 
 
 def create_service_file(service_name: str) -> tuple[Path, str]:
@@ -224,6 +226,15 @@ def create_service_file(service_name: str) -> tuple[Path, str]:
     return dest_path, content
 
 
+def _windows_service_module(service_name: str):
+    """The native-Windows manager (start/stop/autostart) for a service."""
+    if service_name == "kokoro":
+        from voice_mode.utils.services import kokoro_windows as module
+    else:
+        from voice_mode.utils.services import whisper_windows as module
+    return module
+
+
 async def status_service(service_name: str) -> str:
     """Get status of a service."""
     if service_name == "whisper":
@@ -241,6 +252,9 @@ async def status_service(service_name: str) -> str:
     else:
         port = 3000
         process_name = None
+
+    if service_name == "whisper" and platform.system() == "Windows":
+        process_name = "whisper-server.exe"  # psutil reports the .exe suffix
 
     status, proc = check_service_status(port, process_name=process_name)
 
@@ -450,6 +464,10 @@ async def start_service(service_name: str) -> str:
                 error = result.stderr or result.stdout
                 return f"❌ Failed to start {service_name}: {error}"
     
+    elif system == "Windows" and service_name in ("whisper", "kokoro"):
+        ok, message = await asyncio.to_thread(_windows_service_module(service_name).start_server)
+        return f"{'✅' if ok else '❌'} {message}"
+
     # Fallback to direct process start
     config_vars = get_service_config_vars(service_name)
     if service_name == "whisper":
@@ -482,11 +500,9 @@ async def start_service(service_name: str) -> str:
         if not kokoro_dir:
             return "❌ kokoro-fastapi not found. Run `voicemode service install kokoro` first."
         
-        # Use appropriate start script
+        # Use appropriate start script (Windows never gets here: see above)
         if platform.system() == "Darwin":
             start_script = Path(kokoro_dir) / "start-gpu_mac.sh"
-        elif platform.system() == "Windows":
-            start_script = Path(kokoro_dir) / "start-cpu.ps1"
         else:
             # On Linux, prefer GPU script if GPU is available, otherwise use CPU script
             if has_gpu_support():
@@ -511,10 +527,7 @@ async def start_service(service_name: str) -> str:
         if not start_script.exists():
             return f"❌ Start script not found: {start_script}"
 
-        if start_script.suffix == ".ps1":
-            cmd = ["powershell", "-ExecutionPolicy", "Bypass", "-File", str(start_script)]
-        else:
-            cmd = [str(start_script)]
+        cmd = [str(start_script)]
 
     elif service_name == "mlx_audio":
         # mlx-audio installs via ``uv tool install`` -- the entry point
@@ -631,7 +644,7 @@ async def stop_service(service_name: str) -> str:
                 error = result.stderr or result.stdout
                 return f"❌ Failed to stop {service_name}: {error}"
 
-    # Fallback to process termination
+    # Fallback to process termination (also the Windows path: by port)
     proc = find_process_by_port(port)
     if not proc:
         return f"{service_name.capitalize()} is not running"
@@ -674,6 +687,19 @@ async def enable_service(service_name: str) -> str:
     """
     system = platform.system()
 
+    if system == "Windows" and service_name in ("whisper", "kokoro"):
+        ww = _windows_service_module(service_name)
+        missing = ww.missing_install_message()
+        if missing:
+            return f"❌ {missing}"
+        try:
+            command = ww.enable_autostart()
+        except OSError as e:
+            return f"❌ Failed to enable {service_name} at login: {e}"
+        started = await start_service(service_name)
+        return (f"✅ {service_name.capitalize()} will start at login "
+                f"(HKCU Run: {ww.RUN_VALUE_NAME}).\nCommand: {command}\n{started}")
+
     try:
         # Create service file using the unified function
         service_path, content = create_service_file(service_name)
@@ -715,7 +741,7 @@ async def enable_service(service_name: str) -> str:
         service_path.parent.mkdir(parents=True, exist_ok=True)
 
         # Write service file
-        service_path.write_text(content)
+        service_path.write_text(content, encoding="utf-8")
 
         if system == "Darwin":
             # Load with launchctl
@@ -763,6 +789,17 @@ async def disable_service(service_name: str) -> str:
 
     # Map service name to file name (voicemode uses "serve" in file names)
     file_name = "serve" if service_name == "voicemode" else service_name
+
+    if system == "Windows" and service_name in ("whisper", "kokoro"):
+        ww = _windows_service_module(service_name)
+        name = service_name.capitalize()
+        try:
+            removed = ww.disable_autostart()
+        except OSError as e:
+            return f"❌ Failed to disable {service_name} at login: {e}"
+        stopped = await stop_service(service_name)
+        head = f"✅ {name} start at login removed" if removed else f"{name} was not set to start at login"
+        return f"{head}\n{stopped}"
 
     try:
         if system == "Darwin":
@@ -829,6 +866,19 @@ async def view_logs(service_name: str, lines: Optional[int] = None) -> str:
     log_name = "serve" if service_name == "voicemode" else service_name
 
     try:
+        if system == "Windows":
+            # Windows services write plain log files (see whisper_windows.start_server)
+            log_dir = Path.home() / ".voicemode" / "logs" / log_name
+            logs = []
+            for label, fname in (("stdout", f"{log_name}.out.log"), ("stderr", f"{log_name}.err.log")):
+                path = log_dir / fname
+                if path.exists():
+                    tail = path.read_text(errors="replace", encoding="utf-8").splitlines()[-lines:]
+                    if tail:
+                        logs.append(f"=== {label} (last {len(tail)} lines) ===")
+                        logs.extend(tail)
+            return "\n".join(logs) if logs else f"No logs found for {service_name}"
+
         if system == "Darwin":
             # Use log show command
             if service_name == "voicemode":
@@ -854,14 +904,14 @@ async def view_logs(service_name: str, lines: Optional[int] = None) -> str:
 
                 logs = []
                 if out_log.exists():
-                    with open(out_log) as f:
+                    with open(out_log, encoding="utf-8") as f:
                         stdout_lines = f.readlines()[-lines:]
                         if stdout_lines:
                             logs.append(f"=== stdout (last {len(stdout_lines)} lines) ===")
                             logs.extend(stdout_lines)
 
                 if err_log.exists():
-                    with open(err_log) as f:
+                    with open(err_log, encoding="utf-8") as f:
                         stderr_lines = f.readlines()[-lines:]
                         if stderr_lines:
                             if logs:

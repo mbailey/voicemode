@@ -9,6 +9,7 @@ branches, the provider-native whitelist being checked LAST, and the
 defensive raise at simple_failover's OpenAI voice-mapping default arm.
 """
 
+from pathlib import Path
 import importlib
 import logging
 
@@ -19,7 +20,7 @@ def _make_voice(parent, name, wav_bytes=b"riff", txt="transcript"):
     d = parent / name
     d.mkdir(parents=True)
     (d / "default.wav").write_bytes(wav_bytes)
-    (d / "default.txt").write_text(txt)
+    (d / "default.txt").write_text(txt, encoding="utf-8")
     return d
 
 
@@ -44,7 +45,7 @@ class TestCastDeclaration:
         voices.mkdir()
         _make_voice(voices, "peep-show/mark")
         _make_voice(voices, "peep-show/jez")
-        (voices / "peep-show" / "voice.md").write_text("---\ndefault: mark\n---\n")
+        (voices / "peep-show" / "voice.md").write_text("---\ndefault: mark\n---\n", encoding="utf-8")
 
         vp = _reload(voices, monkeypatch)
         vp.load_profiles()
@@ -58,8 +59,8 @@ class TestCastDeclaration:
         voices.mkdir()
         _make_voice(voices, "star-trek/tng/picard")
         _make_voice(voices, "star-trek/tng/riker")
-        (voices / "star-trek" / "voice.md").write_text("---\ndefault: tng\n---\n")
-        (voices / "star-trek" / "tng" / "voice.md").write_text("---\ndefault: picard\n---\n")
+        (voices / "star-trek" / "voice.md").write_text("---\ndefault: tng\n---\n", encoding="utf-8")
+        (voices / "star-trek" / "tng" / "voice.md").write_text("---\ndefault: picard\n---\n", encoding="utf-8")
 
         vp = _reload(voices, monkeypatch)
         vp.load_profiles()
@@ -72,7 +73,7 @@ class TestCastDeclaration:
         voices.mkdir()
         _make_voice(voices, "peep-show/mark")
         _make_voice(voices, "peep-show/jez")
-        (voices / "peep-show" / "voice.md").write_text("---\ndefault: super-hans\n---\n")
+        (voices / "peep-show" / "voice.md").write_text("---\ndefault: super-hans\n---\n", encoding="utf-8")
 
         vp = _reload(voices, monkeypatch)
         vp.load_profiles()
@@ -88,7 +89,7 @@ class TestCastDeclaration:
         voices = tmp_path / "voices"
         voices.mkdir()
         mark_dir = _make_voice(voices, "peep-show/mark")
-        (voices / "peep-show" / "voice.md").write_text("---\ndefault: mark\n---\n")
+        (voices / "peep-show" / "voice.md").write_text("---\ndefault: mark\n---\n", encoding="utf-8")
 
         vp = _reload(voices, monkeypatch)
         vp.load_profiles()
@@ -165,13 +166,13 @@ class TestSegmentWalkSelectors:
         voices.mkdir()
         mark_dir = _make_voice(voices, "peep-show/mark")
         (mark_dir / "angry.wav").write_bytes(b"angry")
-        (mark_dir / "angry.txt").write_text("angry transcript")
+        (mark_dir / "angry.txt").write_text("angry transcript", encoding="utf-8")
 
         vp = _reload(voices, monkeypatch)
         vp.load_profiles()
         res = vp.resolve_voice("peep-show/mark/angry.wav")
         assert res.kind == "clone"
-        assert res.profile.ref_audio.endswith("/peep-show/mark/angry.wav")
+        assert Path(res.profile.ref_audio).as_posix().endswith("/peep-show/mark/angry.wav")
         assert res.profile.ref_text == "angry transcript"
 
     def test_two_segment_selector_after_a_voice_is_bad_selector(self, tmp_path, monkeypatch):
@@ -189,13 +190,13 @@ class TestSegmentWalkSelectors:
         voices.mkdir()
         bob = _make_voice(voices, "bobs-burgers/bob")
         (bob / "angry.wav").write_bytes(b"a")
-        (bob / "angry.txt").write_text("angry")
+        (bob / "angry.txt").write_text("angry", encoding="utf-8")
 
         vp = _reload(voices, monkeypatch)
         vp.load_profiles()
         res = vp.resolve_voice("bobs-burgers/bob[0]")
         assert res.resolved == "bobs-burgers/bob"
-        assert res.profile.ref_audio.endswith("/angry.wav")
+        assert Path(res.profile.ref_audio).as_posix().endswith("/angry.wav")
 
     def test_no_meaning_for_colon_form_even_when_qualified(self, tmp_path, monkeypatch):
         voices = tmp_path / "voices"

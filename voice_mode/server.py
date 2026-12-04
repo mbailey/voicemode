@@ -99,7 +99,16 @@ def main():
         logger.info(f"Event logging enabled, writing to {EVENT_LOG_DIR}")
     else:
         logger.info("Event logging disabled")
-    
+
+    # Windows: load scipy.signal (used by the VAD recorder) before the stdio
+    # transport starts. Its first import loads native extensions
+    # (scipy.linalg._fblas, OpenBLAS), and on Windows that load blocks while
+    # the transport's reader thread has a read pending on the stdin pipe. The
+    # first listen then sat in the import until the MCP client happened to
+    # write to stdin -- with the client waiting for the reply, never.
+    if sys.platform == "win32":
+        from scipy import signal  # noqa: F401
+
     # Run the server
     mcp.run(transport="stdio")
 

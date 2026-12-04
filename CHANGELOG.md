@@ -9,6 +9,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Local Whisper now installs and runs on native Windows, with no compiler and no
+  admin rights. `voicemode service install whisper` downloads the prebuilt
+  `whisper-server.exe` from the whisper.cpp GitHub releases (newest release that
+  ships the Windows build, checked against its published SHA-256) plus the model;
+  pin a release with `--version <tag>`. `voicemode service start|stop|status|logs
+  whisper` manage it (hidden, bound to 127.0.0.1), and `service enable|disable
+  whisper` add or remove a per-user start-at-login entry. CPU only; GPU builds are
+  not supported on Windows. Needs ffmpeg on PATH (`winget install Gyan.FFmpeg`).
+
+- Local Kokoro (text-to-speech) now installs and runs on native Windows, CPU only,
+  with no compiler and no admin rights. `voicemode service install kokoro` clones
+  Kokoro-FastAPI, builds a Python 3.12 venv with `uv`, installs the CPU extra with
+  an English-only `misaki` override (the `ja` extra needs cmake and a C++ compiler
+  on Windows; other languages still work through eSpeak NG) and downloads the
+  model. It needs eSpeak NG (`winget install --id eSpeak-NG.eSpeak-NG -e`) and
+  leaves an existing working install alone unless `--force`. `voicemode service
+  start|stop|status|logs kokoro` manage it (hidden, bound to 127.0.0.1; the first
+  start takes up to a minute while it loads the voices) and `service enable|disable
+  kokoro` add or remove a per-user start-at-login entry.
+
+- `uvx voice-mode-install` now runs on native Windows instead of stopping with
+  "Unsupported operating system: windows". It installs ffmpeg with winget, then
+  VoiceMode with `uv tool install`, then offers the local Whisper and Kokoro
+  services as on other platforms (installing eSpeak NG with winget for Kokoro).
+  Shell completion is skipped on Windows.
+
 - `voicemode uninstall` removes VoiceMode from your home directory on macOS and Linux.
   It prints the full plan before it changes anything: `--dry-run` shows it and stops,
   and a real run asks first (or takes `--yes`). It stops and removes VoiceMode's
@@ -27,7 +53,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Forcing a reinstall (`--force`) or uninstalling local Whisper or Kokoro no longer fails on Windows with "Access denied" when removing the old git checkout: git writes its object files read-only, and the removal now clears that bit first.
+- The installer no longer crashes on Windows before it starts: with output piped or in a non-console terminal (Git Bash, Claude Code's `!` shell, CI), Python used the cp1252 code page and `uvx voice-mode-install` died with `UnicodeEncodeError` printing its logo, then again printing the error. It now writes UTF-8.
 - Tool selection now loads exactly the tools configured: naming one `whisper_*` tool in `VOICEMODE_TOOLS_ENABLED` no longer loads the other whisper tools as well. (VM-2725)
+- Text files are now read and written as UTF-8 on Windows instead of the system code page (cp1252). Configuration and `voicemode.env`, voice profiles and transcripts, the conversation, exchange and event logs, conch/lock files, credentials, hook settings, the DJ chapter files and the Whisper/Kokoro service scripts no longer fail with `UnicodeDecodeError` or get mangled when they hold non-ASCII text.
+- The ambient `heard` log (`voicemode exchanges tail --heard`, `voicemode claude hooks add heard`, and the log `converse` writes) now works on Windows. It imported `fcntl` and crashed on import; it now locks with `msvcrt` there, writes bytes untranslated, and no longer raises when a second reader loses the cursor lock.
+- Voice clones given as a Windows path (`C:\clips\me.wav`, `.\me.wav`, `~\me.wav`) are now recognised as file paths instead of being looked up as a voice name. A `VOICEMODE_REMOTE_VOICES_DIR` pointing at a POSIX server now yields `/` separated paths even when the client runs on Windows.
+- The music library (`voicemode dj`) stores track paths with `/` on Windows too, so artist, album and sidecar detection and lookup by path work.
+- `voicemode connect` login: on Windows a busy callback port is now detected (`SO_REUSEADDR` lets Windows bind a port another program is listening on), so the login picks the next free port instead of colliding.
 
 ### Removed
 

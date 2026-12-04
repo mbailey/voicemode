@@ -19,7 +19,7 @@ def base(tmp_path, monkeypatch):
 
 
 def lines(path):
-    return [json.loads(l) for l in path.read_text().splitlines()]
+    return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines()]
 
 
 def test_path_is_a_sibling_of_the_exchange_log(base):
@@ -52,7 +52,7 @@ def test_seq_keeps_counting_across_midnight(base):
     d = heard.log_dir()
     d.mkdir(parents=True)
     yesterday = heard.log_path(date.today() - timedelta(days=1))
-    yesterday.write_text(json.dumps({"seq": 41, "kind": "turn", "text": "x"}) + "\n")
+    yesterday.write_text(json.dumps({"seq": 41, "kind": "turn", "text": "x"}) + "\n", encoding="utf-8")
     rec = heard.turn("after midnight")
     assert rec["seq"] == 42
     assert lines(heard.log_path())[0]["seq"] == 42
@@ -61,7 +61,7 @@ def test_seq_keeps_counting_across_midnight(base):
 def test_a_torn_last_line_is_skipped_not_trusted(base):
     heard.turn("one")
     heard.turn("two")
-    with open(heard.log_path(), "a") as f:
+    with open(heard.log_path(), "a", encoding="utf-8") as f:
         f.write('{"seq": 999, "kind": "tu')  # a write in flight
     assert heard.last_seq() == 2
 
@@ -84,7 +84,8 @@ def _burst(n):
 
 
 def test_concurrent_writers_never_share_a_seq(base):
-    ctx = multiprocessing.get_context("fork")
+    ctx = multiprocessing.get_context(
+        "fork" if "fork" in multiprocessing.get_all_start_methods() else "spawn")
     procs = [ctx.Process(target=_burst, args=(50,)) for _ in range(4)]
     for p in procs:
         p.start()

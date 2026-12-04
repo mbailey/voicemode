@@ -14,7 +14,13 @@ from .checker import DependencyChecker
 from .hardware import HardwareInfo
 from .installer import PackageInstaller
 from .logger import InstallLogger
-from .system import detect_platform, get_system_info, check_command_exists, check_homebrew_installed
+from .system import (
+    check_command_exists,
+    check_homebrew_installed,
+    detect_platform,
+    ensure_winget_links_on_path,
+    get_system_info,
+)
 
 
 LOGO = """
@@ -38,6 +44,26 @@ LOGO = """
     ║                                            ║
     ╚════════════════════════════════════════════╝
 """
+
+
+def ensure_utf8_stdio(streams=None):
+    """Make stdout/stderr able to print the logo and status emoji.
+
+    On Windows, when output is piped or the terminal is not a console (Git Bash,
+    Claude Code's ``!`` shell, CI), Python falls back to the ANSI code page
+    (cp1252), which cannot encode the box-drawing logo or the emoji used in
+    status lines -- the installer died with UnicodeEncodeError before doing
+    anything, and again while printing the error. Re-open those streams as
+    UTF-8; anything still unencodable is replaced instead of raising.
+    """
+    for stream in streams if streams is not None else (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, 'encoding', None) or '').lower().replace('-', '').replace('_', '')
+        if encoding == 'utf8' or not hasattr(stream, 'reconfigure'):
+            continue
+        try:
+            stream.reconfigure(encoding='utf-8', errors='replace')
+        except (ValueError, OSError):
+            pass
 
 
 def print_logo():
@@ -228,6 +254,8 @@ def main(dry_run, voice_mode_version, skip_services, non_interactive, model):
 
       7. Verify the installation
     """
+    ensure_utf8_stdio()
+
     # Detect non-interactive environment (no TTY)
     if not sys.stdin.isatty() and not non_interactive and not dry_run:
         click.echo("Error: Running in non-interactive environment without --yes flag", err=True)
@@ -264,6 +292,12 @@ def main(dry_run, voice_mode_version, skip_services, non_interactive, model):
         if platform_info.is_wsl:
             print_warning("WSL detected - additional audio configuration may be needed")
         click.echo()
+
+        is_windows = platform_info.os_type == 'windows'
+        if is_windows:
+            # A shell opened before an earlier winget install has a stale PATH
+            # without winget's alias dir; add it so ffmpeg is found by the check.
+            ensure_winget_links_on_path()
 
         # Ensure Homebrew is installed on macOS (before checking dependencies)
         if not ensure_homebrew_on_macos(platform_info, dry_run, non_interactive):
@@ -402,11 +436,19 @@ def main(dry_run, voice_mode_version, skip_services, non_interactive, model):
                     print_warning(f"Could not verify VoiceMode: {e}")
             else:
                 print_warning("VoiceMode command not immediately available in PATH")
-                click.echo("You may need to restart your shell or run:")
-                click.echo("  source ~/.bashrc  # or your shell's rc file")
+                if is_windows:
+                    click.echo("You may need to open a new terminal so the updated PATH is picked up.")
+                    click.echo("uv tool executables live in the directory shown by: uv tool dir --bin")
+                else:
+                    click.echo("You may need to restart your shell or run:")
+                    click.echo("  source ~/.bashrc  # or your shell's rc file")
 
         # Shell completion setup
-        if not dry_run:
+        if is_windows:
+            # The completion setup only knows bash (~/.bashrc); there is no
+            # PowerShell support yet, so say so instead of reporting a bogus result.
+            print_warning("Shell completion is not configured on Windows (bash only for now)")
+        elif not dry_run:
             print_step("Setting up shell completion...")
             shell = Path.home() / '.bashrc'  # Simplified for now
             if shell.exists():
@@ -415,6 +457,9 @@ def main(dry_run, voice_mode_version, skip_services, non_interactive, model):
                 print_warning("Could not configure shell completion automatically")
 
         # Hardware recommendations for services
+        # On Windows `voicemode service install whisper|kokoro` downloads the
+        # prebuilt whisper.cpp binary and sets Kokoro up on CPU, so the same
+        # flow applies on every platform.
         if not skip_services and not dry_run:
             click.echo()
             click.echo("━" * 70)
@@ -456,6 +501,15 @@ def main(dry_run, voice_mode_version, skip_services, non_interactive, model):
                     # Install Kokoro
                     click.echo()
                     print_step("Installing Kokoro TTS service...")
+                    if is_windows:
+                        # Kokoro phonemizes non-English voices through eSpeak NG,
+                        # which only the kokoro component lists; the core check
+                        # above never installs it.
+                        kokoro_missing = checker.get_missing_packages(checker.check_kokoro_dependencies())
+                        if kokoro_missing and not PackageInstaller(
+                            platform_info, dry_run=dry_run, non_interactive=non_interactive
+                        ).install_packages(kokoro_missing):
+                            print_warning("Could not install Kokoro's system dependencies; the install may fail")
                     kokoro_cmd = ['voicemode', 'service', 'install', 'kokoro']
                     try:
                         subprocess.run(kokoro_cmd, check=True)

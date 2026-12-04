@@ -88,7 +88,7 @@ CHILD = textwrap.dedent(
 def _run_headless(tmp_path: Path, shim: str) -> dict:
     shim_dir = tmp_path / f"shim-{shim}"
     shim_dir.mkdir()
-    (shim_dir / "sounddevice.py").write_text(SHIMS[shim])
+    (shim_dir / "sounddevice.py").write_text(SHIMS[shim], encoding="utf-8")
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(
         [str(shim_dir), str(REPO_ROOT), env.get("PYTHONPATH", "")]

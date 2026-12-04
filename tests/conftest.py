@@ -1,6 +1,7 @@
 """Shared test fixtures and configuration for VoiceMode tests."""
 
 import os
+import socket
 import sys
 import tempfile
 import subprocess
@@ -13,6 +14,24 @@ import pytest_asyncio
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from tests.audio_guard import plugin as _audio_guard_plugin  # noqa: E402
+
+
+def skip_on_windows(reason: str):
+    """Skip a test (or a whole module via ``pytestmark``) on native Windows.
+
+    For features that cannot exist there (POSIX permission bits, ``/bin/bash``
+    hook scripts, ...). Always say precisely WHY in ``reason``; a test that
+    merely assumes POSIX in the test code itself should be fixed, not skipped.
+    """
+    return pytest.mark.skipif(sys.platform == "win32", reason=reason)
+
+
+# CPython on native Windows has no ``socket.AF_UNIX``; the control channel
+# degrades there by design (VM-2544, tests/test_control_no_af_unix.py).
+requires_af_unix = pytest.mark.skipif(
+    not hasattr(socket, "AF_UNIX"),
+    reason="control channel needs socket.AF_UNIX (absent on native Windows)",
+)
 
 
 def pytest_configure(config):

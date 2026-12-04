@@ -120,8 +120,8 @@ class TestUpdateLatestSymlinks:
         # Should be relative path like "2026/02/test_relative.wav"
         assert not os.path.isabs(stt_target), "STT symlink should use relative path"
         assert not os.path.isabs(latest_target), "latest symlink should use relative path"
-        assert stt_target == "2026/02/test_relative.wav"
-        assert latest_target == "2026/02/test_relative.wav"
+        assert Path(stt_target).as_posix() == "2026/02/test_relative.wav"
+        assert Path(latest_target).as_posix() == "2026/02/test_relative.wav"
 
 
 class TestSymlinkExtensionChanges:
@@ -229,7 +229,7 @@ class TestSymlinkCleanup:
 
         # Create a regular file that matches the pattern
         regular_file = test_dir / "latest-STT.txt"
-        regular_file.write_text("not a symlink")
+        regular_file.write_text("not a symlink", encoding="utf-8")
 
         # Create a symlink that matches the pattern
         symlink_target = test_dir / "target.wav"

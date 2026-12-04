@@ -37,7 +37,7 @@ def _make_voice(parent, name, wav_bytes=b"riff", txt="transcript"):
     d = parent / name
     d.mkdir(parents=True)
     (d / "default.wav").write_bytes(wav_bytes)
-    (d / "default.txt").write_text(txt)
+    (d / "default.txt").write_text(txt, encoding="utf-8")
     return d
 
 
@@ -63,7 +63,7 @@ class TestConchProvenance:
             voice_requested="blackadder", voice_via="cast-default:blackadder",
         )
         assert conch.try_acquire() is True
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         # `voice` keeps meaning "what will sound" (VM-914); the two new
         # fields are additive, not a replacement.
         assert data["voice"] == "blackadder/blackadder"
@@ -74,7 +74,7 @@ class TestConchProvenance:
     def test_fields_null_when_not_provided(self, clean_conch_file):
         conch = Conch(agent_name="cora", voice="af_sky")
         assert conch.try_acquire() is True
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["voice_requested"] is None
         assert data["voice_via"] is None
         conch.release()
@@ -86,7 +86,7 @@ class TestConchProvenance:
         )
         assert conch.try_acquire() is True
         conch.release(hold=True)
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["held"] is True
         assert data["voice_requested"] == "blackadder"
         assert data["voice_via"] == "cast-default:blackadder"
@@ -96,7 +96,7 @@ class TestConchProvenance:
             "pause_conversation", voice="blackadder/baldrick",
             voice_requested="blackadder/baldrick", voice_via="qualified",
         )
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["voice_requested"] == "blackadder/baldrick"
         assert data["voice_via"] == "qualified"
 
@@ -172,7 +172,7 @@ class TestExchangeLogSchemaV4:
             voice_via="cast-default:blackadder",
         )
         log_file = logger._get_log_file_path(__import__("datetime").date.today())
-        entry = json.loads(log_file.read_text().strip().splitlines()[-1])
+        entry = json.loads(log_file.read_text(encoding="utf-8").strip().splitlines()[-1])
         assert entry["version"] == 4
         assert entry["metadata"]["voice"] == "blackadder/blackadder"
         assert entry["metadata"]["voice_requested"] == "blackadder"
@@ -476,7 +476,7 @@ class TestRealResolutionFeedsTheExchangeLogCorrectly:
         voices.mkdir()
         _make_voice(voices, "peep-show/mark")
         _make_voice(voices, "peep-show/jez")
-        (voices / "peep-show" / "voice.md").write_text("---\ndefault: mark\n---\n")
+        (voices / "peep-show" / "voice.md").write_text("---\ndefault: mark\n---\n", encoding="utf-8")
         _reload_voice_profiles(voices, monkeypatch)
 
         async def fake_tts(**kwargs):

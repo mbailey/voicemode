@@ -11,6 +11,7 @@ from typing import Dict, Any, Union
 from voice_mode.server import mcp
 from voice_mode.config import BASE_DIR
 from voice_mode.utils.services.common import find_process_by_port
+from voice_mode.utils.services.checkout_guard import rmtree_checkout
 
 logger = logging.getLogger("voicemode")
 
@@ -119,7 +120,7 @@ async def whisper_uninstall(
         for whisper_dir in whisper_dirs:
             if whisper_dir.exists():
                 try:
-                    shutil.rmtree(whisper_dir)
+                    rmtree_checkout(whisper_dir)
                     removed_items.append(f"Removed whisper.cpp installation: {whisper_dir}")
                     logger.info(f"Removed {whisper_dir}")
                 except Exception as e:

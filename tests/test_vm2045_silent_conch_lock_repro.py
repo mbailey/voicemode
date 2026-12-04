@@ -159,7 +159,7 @@ class TestSilentHoldConchIsNoLongerAnUnboundedLock:
             "floor between turns, exactly as before this fix"
         )
         assert Conch._held_by_other() is False  # same pid: not "other", but still held
-        data = __import__("json").loads(Conch.LOCK_FILE.read_text())
+        data = __import__("json").loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["held"] is True
 
     @pytest.mark.asyncio

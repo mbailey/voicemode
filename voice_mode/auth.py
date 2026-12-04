@@ -13,6 +13,7 @@ import html
 import http.server
 import secrets
 import socket
+import sys
 import threading
 import time
 import urllib.parse
@@ -112,7 +113,10 @@ def find_available_port(start: int = CALLBACK_PORT_START, end: int = CALLBACK_PO
     for port in range(start, end + 1):
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                if sys.platform != "win32":
+                    # On Windows SO_REUSEADDR lets bind() succeed on a port another
+                    # process is already listening on, so a busy port looked free.
+                    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 sock.bind(("127.0.0.1", port))
                 return port
         except OSError:

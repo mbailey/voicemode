@@ -49,7 +49,7 @@ def _write_marker(pid, *, held, acquired=None, agent="other",
         "acquired": acquired or datetime.now().isoformat(),
         "held": held,
         "expires": expires,
-    }))
+    }), encoding="utf-8")
 
 
 @pytest.fixture
@@ -77,7 +77,7 @@ class TestConch:
 
         assert Conch.LOCK_FILE.exists()
 
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["pid"] == os.getpid()
         assert data["agent"] == "test_agent"
         assert "acquired" in data
@@ -113,7 +113,7 @@ class TestConch:
             "acquired": "2026-01-01T00:00:00",
             "expires": None
         }
-        Conch.LOCK_FILE.write_text(json.dumps(data))
+        Conch.LOCK_FILE.write_text(json.dumps(data), encoding="utf-8")
 
         assert Conch.is_active() is False
 
@@ -156,7 +156,7 @@ class TestConch:
         conch = Conch(agent_name="original")
         conch.acquire(agent_name="override")
 
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["agent"] == "override"
 
         conch.release()
@@ -170,7 +170,7 @@ class TestConch:
     def test_is_active_handles_invalid_json(self, clean_conch):
         """is_active() returns False for invalid JSON in lock file."""
         Conch.LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
-        Conch.LOCK_FILE.write_text("not valid json {{{")
+        Conch.LOCK_FILE.write_text("not valid json {{{", encoding="utf-8")
 
         assert Conch.is_active() is False
 
@@ -431,7 +431,7 @@ class TestConchAtomicLocking:
         conch.try_acquire()
 
         assert Conch.LOCK_FILE.exists()
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
 
         assert data["pid"] == os.getpid()
         assert data["agent"] == "data_test"
@@ -445,7 +445,7 @@ class TestConchAtomicLocking:
         conch = Conch(agent_name="original")
         conch.try_acquire(agent_name="override")
 
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["agent"] == "override"
 
         conch.release()
@@ -468,14 +468,14 @@ class TestConchAtomicLocking:
             "acquired": datetime.now().isoformat(),
             "expires": None,
         }
-        Conch.LOCK_FILE.write_text(json.dumps(data))
+        Conch.LOCK_FILE.write_text(json.dumps(data), encoding="utf-8")
 
         # A fresh Conch should clear the dead-holder lock and acquire.
         new_conch = Conch(agent_name="new_agent")
         assert new_conch.try_acquire() is True
 
         # The lock should now be ours.
-        new_data = json.loads(Conch.LOCK_FILE.read_text())
+        new_data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert new_data["pid"] == os.getpid()
         assert new_data["agent"] == "new_agent"
 
@@ -497,7 +497,7 @@ class TestConchAtomicLocking:
             "acquired": datetime.now().isoformat(),
             "expires": None,
         }
-        Conch.LOCK_FILE.write_text(json.dumps(data))
+        Conch.LOCK_FILE.write_text(json.dumps(data), encoding="utf-8")
 
         # Patch the deferred lock-expiry getter to simulate disabled expiry.
         with patch("voice_mode.conch._get_lock_expiry", return_value=0):
@@ -515,7 +515,7 @@ class TestConchAtomicLocking:
         assert holder.try_acquire() is True
 
         # Sanity: lock file has our live PID.
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["pid"] == os.getpid()
 
         # A fresh Conch should NOT acquire.
@@ -537,13 +537,13 @@ class TestConchAtomicLocking:
             "acquired": "2000-01-01T00:00:00",  # Way past any expiry
             "expires": None,
         }
-        Conch.LOCK_FILE.write_text(json.dumps(data))
+        Conch.LOCK_FILE.write_text(json.dumps(data), encoding="utf-8")
 
         # A fresh Conch should clear the stale-timestamp lock and acquire.
         new_conch = Conch(agent_name="new_agent")
         assert new_conch.try_acquire() is True
 
-        new_data = json.loads(Conch.LOCK_FILE.read_text())
+        new_data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert new_data["agent"] == "new_agent"
 
         new_conch.release()
@@ -565,7 +565,7 @@ class TestConchAtomicLocking:
             "acquired": datetime.now().isoformat(),
             "expires": None,
         }
-        Conch.LOCK_FILE.write_text(json.dumps(data))
+        Conch.LOCK_FILE.write_text(json.dumps(data), encoding="utf-8")
 
         # Mock the liveness probe: process exists (though we couldn't signal it).
         with patch("voice_mode.conch.psutil.pid_exists", return_value=True):
@@ -574,7 +574,7 @@ class TestConchAtomicLocking:
 
         # Lock file must still exist -- treated as alive.
         assert Conch.LOCK_FILE.exists()
-        preserved = json.loads(Conch.LOCK_FILE.read_text())
+        preserved = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert preserved["pid"] == 12345
         assert preserved["agent"] == "other_user_agent"
 
@@ -645,7 +645,7 @@ class TestConchPayload:
         conch = Conch(agent_name="cora", session_id="sess-123",
                       project_path="/home/mike/proj", voice="af_sky")
         assert conch.try_acquire() is True
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["session_id"] == "sess-123"
         assert data["project_path"] == "/home/mike/proj"
         assert data["voice"] == "af_sky"
@@ -657,7 +657,7 @@ class TestConchPayload:
         """session_id / project_path / voice are null (not missing) when absent."""
         conch = Conch(agent_name="cora")
         assert conch.try_acquire() is True
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["session_id"] is None
         assert data["project_path"] is None
         assert data["voice"] is None
@@ -676,7 +676,7 @@ class TestConchPayload:
         """The non-atomic acquire() path carries the same fields."""
         conch = Conch(agent_name="cora")
         conch.acquire(session_id="s9", project_path="/p")
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["session_id"] == "s9"
         assert data["project_path"] == "/p"
         assert data["held"] is False
@@ -694,7 +694,7 @@ class TestConchHold:
         conch.release(hold=True)
 
         assert Conch.LOCK_FILE.exists(), "hold must NOT unlink the file"
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["held"] is True
         assert data["pid"] == os.getpid()
         # Enriched fields survive the hand-off to the held state.
@@ -718,7 +718,7 @@ class TestConchHold:
         conch.release(hold=True)
 
         assert Conch.LOCK_FILE.exists()
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["held"] is True
 
     def test_hold_with_spoke_false_falls_through_to_full_release(self, clean_conch):
@@ -769,7 +769,7 @@ class TestConchHold:
 
         # Next turn: same instance re-acquires the floor it reserved.
         assert conch.try_acquire() is True
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["held"] is False  # active call again
         conch.release()
 
@@ -791,7 +791,7 @@ class TestConchHold:
         _write_marker(999999999, held=True)  # dead pid
         conch = Conch(agent_name="cora")
         assert conch.try_acquire() is True
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["pid"] == os.getpid()
         conch.release()
 
@@ -823,7 +823,7 @@ class TestConchHold:
         """write_hold() (used by pause_conversation) writes a held marker."""
         Conch.write_hold("pause_conversation", session_id="sp",
                          project_path="/pp")
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["held"] is True
         assert data["agent"] == "pause_conversation"
         assert data["session_id"] == "sp"
@@ -851,7 +851,7 @@ class TestConchHoldTTL:
             conch = Conch(agent_name="cora")
             assert conch.try_acquire() is True
             conch.release(hold=True)
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["held"] is True
         assert data["expires"] is not None, "a hold must stamp an absolute expiry"
         assert 8.0 < self._seconds_until(data["expires"]) <= 10.0
@@ -866,7 +866,7 @@ class TestConchHoldTTL:
             conch = Conch(agent_name="cora", hold_timeout=2.0)
             assert conch.try_acquire() is True
             conch.release(hold=True)
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert 1.0 < self._seconds_until(data["expires"]) <= 2.0, (
             "per-call hold_timeout must govern the stamped expiry, not the "
             "global default"
@@ -876,7 +876,7 @@ class TestConchHoldTTL:
         """An active (flock-held) lock carries no expiry — only holds do."""
         conch = Conch(agent_name="cora", hold_timeout=2.0)
         assert conch.try_acquire() is True
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["held"] is False
         assert data["expires"] is None
         conch.release()
@@ -961,7 +961,7 @@ class TestConchHoldTTL:
         """write_hold (pause_conversation) also stamps an absolute expiry."""
         with patch("voice_mode.conch._get_hold_expiry", return_value=10.0):
             Conch.write_hold("pause_conversation", hold_timeout=4.0)
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["expires"] is not None
         assert 3.0 < self._seconds_until(data["expires"]) <= 4.0
 
@@ -971,6 +971,6 @@ class TestConchHoldTTL:
             conch = Conch(agent_name="cora")
             assert conch.try_acquire() is True
             conch.release(hold=True)
-        data = json.loads(Conch.LOCK_FILE.read_text())
+        data = json.loads(Conch.LOCK_FILE.read_text(encoding="utf-8"))
         assert data["held"] is True
         assert data["expires"] is None

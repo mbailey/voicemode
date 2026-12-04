@@ -36,12 +36,17 @@
 # **Optional (audio server - native Linux):**
 # - Usually pre-installed on desktop Linux distributions
 #
+# - Windows (winget): ffmpeg only. PortAudio is NOT needed (the sounddevice wheel bundles
+#   portaudio) and no compiler is needed (webrtcvad-wheels ships Windows wheels).
+#
 # ### Whisper (STT)
+# - Windows: nothing yet (a prebuilt whisper.cpp binary is used instead of a build)
 # - macOS: cmake, portaudio
 # - Ubuntu/Debian: cmake, gcc, g++, make, portaudio19-dev, libasound2-dev
 # - Fedora: cmake, gcc, gcc-c++, make, portaudio-devel, alsa-lib-devel
 #
 # ### Kokoro (TTS)
+# - Windows: eSpeak NG (winget); Kokoro's phonemizer loads libespeak-ng.dll from it
 # - macOS: rust (optional)
 # - Ubuntu/Debian: cargo, rustc (ARM64 only)
 # - Fedora: cargo, rust (ARM64 only)
@@ -64,6 +69,7 @@
 #             required: true/false
 #             min_version: optional minimum version
 #             check_command: optional command to verify installation
+#             winget_id: optional winget package ID (Windows only), when it differs from name
 
 voicemode:
   installation:
@@ -212,6 +218,18 @@ voicemode:
           check_command: ffmpeg -version
           install_via: homebrew
 
+    windows:  # Native Windows, installed with winget
+      packages:
+        # No portaudio entry: the sounddevice wheel bundles PortAudio on Windows.
+        # No compiler / Python headers entries: webrtcvad-wheels ships Windows wheels,
+        # so nothing is built from source.
+        - name: ffmpeg
+          description: Audio/video processing
+          required: true
+          check_command: ffmpeg -version
+          winget_id: Gyan.FFmpeg
+          note: winget exposes ffmpeg via %LOCALAPPDATA%\Microsoft\WinGet\Links, which a terminal opened before the install may not have on PATH yet
+
   whisper:
     description: Whisper STT service dependencies
 
@@ -221,6 +239,7 @@ voicemode:
           description: Version control system (needed to clone whisper.cpp repository)
           required: true
           check_command: git --version
+          winget_id: Git.Git
           note: Required for cloning whisper.cpp from GitHub
 
     debian:
@@ -307,6 +326,11 @@ voicemode:
           check_command: brew list portaudio
           install_via: homebrew
 
+    windows:
+      # Nothing to install: a prebuilt whisper.cpp Windows binary is used, so no
+      # cmake or compiler. (git still comes from the common section.)
+      packages: []
+
   kokoro:
     description: Kokoro TTS service dependencies
 
@@ -316,6 +340,7 @@ voicemode:
           description: Version control system (needed to clone kokoro repository)
           required: true
           check_command: git --version
+          winget_id: Git.Git
           note: Required for installing Kokoro from GitHub repository
 
     debian:
@@ -354,6 +379,16 @@ voicemode:
           check_command: rustc --version
           install_via: homebrew or rustup
           note: kokoro-fastapi handles most deps via UV
+
+    windows:
+      packages:
+        - name: espeak-ng
+          description: eSpeak NG (phonemizer backend used by Kokoro)
+          required: true
+          # `dir` exits 1 when the file is missing; cmd's `if exist` always exits 0.
+          check_command: 'dir "C:\Program Files\eSpeak NG\libespeak-ng.dll"'
+          winget_id: eSpeak-NG.eSpeak-NG
+          note: Kokoro's phonemizer loads C:\Program Files\eSpeak NG\libespeak-ng.dll
 
   livekit:
     description: LiveKit server dependencies (optional)

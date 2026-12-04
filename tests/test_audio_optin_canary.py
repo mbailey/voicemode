@@ -51,7 +51,7 @@ def _write_receipt(payload: dict) -> None:
     path = os.environ.get(RECEIPT_ENV)
     if not path:
         return
-    Path(path).write_text(json.dumps(payload, indent=2, default=str) + "\n")
+    Path(path).write_text(json.dumps(payload, indent=2, default=str) + "\n", encoding="utf-8")
 
 
 @pytest.mark.audio

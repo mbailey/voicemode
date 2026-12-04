@@ -37,7 +37,7 @@ FIXTURES = Path(__file__).parent / "fixtures" / "mcp_menu"
 
 
 def load(name: str) -> str:
-    return (FIXTURES / f"{name}.txt").read_text()
+    return (FIXTURES / f"{name}.txt").read_text(encoding="utf-8")
 
 
 # Stale Claude Code REPL scrollback that sits ABOVE a live /mcp menu in a real

@@ -139,3 +139,20 @@ def check_own_checkout(install_dir, upstreams: Iterable[str]) -> Optional[str]:
             f"{resolved} is a checkout of {origin}, not {upstreams[0]}; {refusing}."
         )
     return None
+
+
+def rmtree_checkout(path) -> None:
+    """``shutil.rmtree`` that also removes a git checkout on Windows.
+
+    Git writes its object files read-only, and Windows refuses to delete a
+    read-only file (``PermissionError``), so a plain ``rmtree`` of a checkout
+    fails there. Clear the read-only bit and retry the one failed removal.
+    """
+    import shutil
+    import stat
+
+    def _clear_readonly_and_retry(func, failed_path, _exc_info):
+        os.chmod(failed_path, stat.S_IWRITE)
+        func(failed_path)
+
+    shutil.rmtree(path, onerror=_clear_readonly_and_retry)

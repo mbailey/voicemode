@@ -64,7 +64,7 @@ def test_nothing_imports_simpleaudio():
 
 def test_alsa_headers_are_optional_on_linux():
     """Core needed them only to compile simpleaudio (whisper's build is separate)."""
-    deps = yaml.safe_load((ROOT / "voice_mode" / "dependencies.yaml").read_text())
+    deps = yaml.safe_load((ROOT / "voice_mode" / "dependencies.yaml").read_text(encoding="utf-8"))
     core = deps["voicemode"]["core"]
     required = {
         pkg["name"]: pkg.get("required")

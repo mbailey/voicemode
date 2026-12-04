@@ -18,7 +18,7 @@ from voice_mode.utils.version_helpers import (
 from voice_mode.utils.migration_helpers import auto_migrate_if_needed
 from voice_mode.utils.coerce import coerce_bool
 from voice_mode.utils.services.checkout_guard import (
-    KOKORO_UPSTREAMS, check_own_checkout, git_env
+    KOKORO_UPSTREAMS, check_own_checkout, git_env, rmtree_checkout
 )
 
 logger = logging.getLogger("voicemode")
@@ -58,7 +58,7 @@ async def update_kokoro_service_files(
 
         # Write service file
         service_path.parent.mkdir(parents=True, exist_ok=True)
-        service_path.write_text(content)
+        service_path.write_text(content, encoding="utf-8")
 
         result["success"] = True
         result["updated"] = True
@@ -156,8 +156,9 @@ async def install_kokoro(
                 }
             }
 
-        # Check kokoro dependencies (unless skipped)
-        if not skip_deps:
+        # Check kokoro dependencies (unless skipped). Windows has its own
+        # checks (eSpeak NG, uv) in kokoro_windows.setup_runtime.
+        if not skip_deps and platform.system() != "Windows":
             from voice_mode.utils.dependencies.checker import (
                 check_component_dependencies,
                 install_missing_dependencies
@@ -181,19 +182,38 @@ async def install_kokoro(
             logger.info("Skipping dependency checks (--skip-deps specified)")
 
         # Set default directories under ~/.voicemode
-        voicemode_dir = os.path.expanduser("~/.voicemode")
+        # normpath: on Windows expanduser("~/.voicemode") keeps the "/", so the
+        # paths shown to the user mixed separators (C:\Users\me/.voicemode\...).
+        voicemode_dir = os.path.normpath(os.path.expanduser("~/.voicemode"))
         os.makedirs(voicemode_dir, exist_ok=True)
-        
+
         if install_dir is None:
             install_dir = os.path.join(voicemode_dir, "services", "kokoro")
         else:
-            install_dir = os.path.expanduser(install_dir)
-            
+            install_dir = os.path.normpath(os.path.expanduser(install_dir))
+
         if models_dir is None:
             models_dir = os.path.join(voicemode_dir, "kokoro-models")
         else:
-            models_dir = os.path.expanduser(models_dir)
+            models_dir = os.path.normpath(os.path.expanduser(models_dir))
         
+        # An existing usable install (venv + model) is left alone: no network,
+        # no git reset, so a running server's files are never touched.
+        if platform.system() == "Windows" and not force_reinstall:
+            from voice_mode.utils.services import kokoro_windows as kw
+            if kw.is_installed(Path(install_dir)):
+                current_version = get_current_version(Path(install_dir))
+                return {
+                    "success": True,
+                    "install_path": install_dir,
+                    "models_path": models_dir,
+                    "already_installed": True,
+                    "version": current_version,
+                    "service_url": f"http://127.0.0.1:{port}",
+                    "message": "Kokoro is already installed (use --force to reinstall). "
+                               "Start it with `voicemode service start kokoro`.",
+                }
+
         # Resolve version if "latest" is specified
         if version == "latest":
             tags = get_git_tags("https://github.com/ai-cora/Kokoro-FastAPI")
@@ -229,12 +249,12 @@ async def install_kokoro(
                     # If a custom port is requested, create custom start script
                     if port != 8880 and os.path.exists(start_script_path):
                         logger.info(f"Creating custom start script for port {port}")
-                        with open(start_script_path, 'r') as f:
+                        with open(start_script_path, 'r', encoding="utf-8") as f:
                             script_content = f.read()
                         modified_script = script_content.replace("--port 8880", f"--port {port}")
                         custom_script_name = f"start-custom-{port}.sh"
                         custom_script_path = os.path.join(install_dir, custom_script_name)
-                        with open(custom_script_path, 'w') as f:
+                        with open(custom_script_path, 'w', encoding="utf-8") as f:
                             f.write(modified_script)
                         os.chmod(custom_script_path, 0o755)
                         start_script_path = custom_script_path
@@ -284,8 +304,9 @@ async def install_kokoro(
                 "error": "Git is required. Please install git and try again."
             }
         
-        # Install UV if not present
-        if not shutil.which("uv"):
+        # Install UV if not present (the curl installer below is POSIX-only;
+        # on Windows setup_runtime reports how to get uv)
+        if not shutil.which("uv") and platform.system() != "Windows":
             logger.info("Installing UV package manager...")
             subprocess.run(
                 "curl -LsSf https://astral.sh/uv/install.sh | sh",
@@ -302,7 +323,7 @@ async def install_kokoro(
             if refusal:
                 return {"success": False, "error": refusal}
             logger.info(f"Removing existing installation at {install_dir}")
-            shutil.rmtree(install_dir)
+            rmtree_checkout(install_dir)
         
         # Clone repository if not exists
         if not os.path.exists(install_dir):
@@ -313,7 +334,7 @@ async def install_kokoro(
             # Checkout the specific version
             if not checkout_version(Path(install_dir), version):
                 if check_own_checkout(install_dir, KOKORO_UPSTREAMS) is None:
-                    shutil.rmtree(install_dir)
+                    rmtree_checkout(install_dir)
                 return {
                     "success": False,
                     "error": f"Failed to checkout version {version}"
@@ -333,6 +354,21 @@ async def install_kokoro(
                     "success": False,
                     "error": f"Failed to checkout version {version}"
                 }
+
+        if platform.system() == "Windows":
+            from voice_mode.utils.services import kokoro_windows as kw
+            setup = await asyncio.to_thread(kw.setup_runtime, Path(install_dir))
+            if not setup["success"]:
+                return setup
+            return {
+                "success": True,
+                "install_path": install_dir,
+                "service_url": f"http://127.0.0.1:{port}",
+                "version": get_current_version(Path(install_dir)),
+                "message": "Kokoro installed.",
+                "next_steps": ["voicemode service start kokoro "
+                               "(the first start loads all voices and can take a minute)"],
+            }
 
         # Create virtual environment if it doesn't exist (GH-145)
         # The kokoro-fastapi start scripts use `uv pip install` which requires a venv
@@ -367,7 +403,7 @@ async def install_kokoro(
         # If a custom port is requested, we need to modify the start script
         if port != 8880:
             logger.info(f"Creating custom start script for port {port}")
-            with open(start_script_path, 'r') as f:
+            with open(start_script_path, 'r', encoding="utf-8") as f:
                 script_content = f.read()
             
             # Replace the port in the script
@@ -376,7 +412,7 @@ async def install_kokoro(
             # Create a custom start script
             custom_script_name = f"start-custom-{port}.sh"
             custom_script_path = os.path.join(install_dir, custom_script_name)
-            with open(custom_script_path, 'w') as f:
+            with open(custom_script_path, 'w', encoding="utf-8") as f:
                 f.write(modified_script)
             os.chmod(custom_script_path, 0o755)
             start_script_path = custom_script_path

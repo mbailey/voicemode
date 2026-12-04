@@ -89,7 +89,7 @@ class PlaintextStore(CredentialStore):
 
     def save(self, data: dict) -> None:
         CREDENTIALS_DIR.mkdir(parents=True, exist_ok=True)
-        with open(CREDENTIALS_FILE, "w") as f:
+        with open(CREDENTIALS_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
         os.chmod(CREDENTIALS_FILE, 0o600)
 
@@ -97,7 +97,7 @@ class PlaintextStore(CredentialStore):
         if not CREDENTIALS_FILE.exists():
             return None
         try:
-            with open(CREDENTIALS_FILE) as f:
+            with open(CREDENTIALS_FILE, encoding="utf-8") as f:
                 return json.load(f)
         except (json.JSONDecodeError, KeyError, TypeError):
             return None

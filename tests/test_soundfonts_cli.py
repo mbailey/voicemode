@@ -43,7 +43,7 @@ def fake_home(tmp_path):
 
 def _write_settings(home, settings):
     """Write a settings dict to ``<home>/.claude/settings.json``."""
-    (home / '.claude' / 'settings.json').write_text(json.dumps(settings, indent=2))
+    (home / '.claude' / 'settings.json').write_text(json.dumps(settings, indent=2), encoding="utf-8")
 
 
 def _hooks_installed_with_home(home):
@@ -140,7 +140,7 @@ class TestHooksInstalledSettingsJson:
 
     def test_malformed_settings_json(self, fake_home):
         """Malformed JSON → not installed (robustness, not a crash)."""
-        (fake_home / '.claude' / 'settings.json').write_text("{ this is not json")
+        (fake_home / '.claude' / 'settings.json').write_text("{ this is not json", encoding="utf-8")
         assert _hooks_installed_with_home(fake_home) is False
 
 

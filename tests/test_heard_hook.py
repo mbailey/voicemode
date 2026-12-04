@@ -3,7 +3,6 @@
 Synthetic lines only, in a tmp VOICEMODE_BASE_DIR: no microphone, no sound.
 """
 
-import fcntl
 import json
 import os
 import re
@@ -11,6 +10,8 @@ import subprocess
 import sys
 from datetime import date, timedelta
 from pathlib import Path
+
+from voice_mode.file_lock import lock_exclusive, unlock
 
 import pytest
 
@@ -221,10 +222,10 @@ def test_cursor_keeps_a_byte_hint_so_a_read_starts_where_the_last_stopped(base):
 def test_a_torn_last_line_waits_for_its_newline(base):
     start()
     heard.turn("whole")
-    with open(heard.log_path(), "a") as f:
+    with open(heard.log_path(), "a", encoding="utf-8") as f:
         f.write('{"ts": "2026-09-24T04:00:00.000+10:00", "seq": 2, "kind": "turn", "text": "ha')
     assert hook() == "[heard mic T] whole"
-    with open(heard.log_path(), "a") as f:
+    with open(heard.log_path(), "a", encoding="utf-8") as f:
         f.write('lf", "source": "mic"}\n')
     assert hook() == "[heard mic T] half"
 
@@ -234,7 +235,7 @@ def test_across_midnight(base):
     d.mkdir(parents=True)
     yday = heard.log_path(date.today() - timedelta(days=1))
     yday.write_text(json.dumps({"ts": "2026-09-23T23:59:58.000+10:00", "seq": 7,
-                                "kind": "turn", "text": "late", "source": "mic"}) + "\n")
+                                "kind": "turn", "text": "late", "source": "mic"}) + "\n", encoding="utf-8")
     start()
     assert cursor() == 7
     heard.turn("early")
@@ -247,11 +248,11 @@ def test_a_held_lock_means_silence_never_a_wait(base):
     heard.turn("one")
     lock = heard.cursor_dir() / "s1.lock"
     fd = os.open(str(lock), os.O_RDWR)
-    fcntl.flock(fd, fcntl.LOCK_EX)
+    lock_exclusive(fd, blocking=True)
     try:
         assert heard.run_hook(json.dumps({"session_id": "s1"}), lock_timeout=0.05) is None
     finally:
-        fcntl.flock(fd, fcntl.LOCK_UN)
+        unlock(fd)
         os.close(fd)
     assert hook() == "[heard mic T] one"  # nothing lost to the skipped run
 
@@ -299,7 +300,7 @@ def test_script_imports_nothing_from_voice_mode(base):
     r = _script(["last-seq"], base_dir=base,
                 env_extra={"PYTHONPATH": "", "PYTHONNOUSERSITE": "1"})
     assert r.returncode == 0 and r.stdout.strip() == "0"
-    src = HEARD_PY.read_text()
+    src = HEARD_PY.read_text(encoding="utf-8")
     assert "from voice_mode" not in src and "import voice_mode" not in src
 
 
@@ -344,7 +345,7 @@ def test_a_converse_turn_never_swallows_a_listeners_partials(base):
 
 def test_script_failure_is_exit_1_with_stderr_never_silent(base, tmp_path):
     not_a_dir = tmp_path / "file"
-    not_a_dir.write_text("x")
+    not_a_dir.write_text("x", encoding="utf-8")
     r = _script(["hook"], json.dumps({"session_id": "x"}), base_dir=not_a_dir)
     assert r.returncode == 1 and r.stdout == ""
     assert r.stderr.startswith("[heard] the hook failed:")

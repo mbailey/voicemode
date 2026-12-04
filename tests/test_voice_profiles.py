@@ -1,5 +1,7 @@
 """Tests for voice profile loading and SuperDirt-style voice expressions."""
 
+import os
+from pathlib import Path
 import importlib
 
 import pytest
@@ -14,12 +16,12 @@ def voices_dir(tmp_path, monkeypatch):
     sam = voices / "samantha"
     sam.mkdir()
     (sam / "default.wav").write_bytes(b"riff-default")
-    (sam / "default.txt").write_text("default transcript")
+    (sam / "default.txt").write_text("default transcript", encoding="utf-8")
     (sam / "angry.wav").write_bytes(b"riff-angry")
-    (sam / "angry.txt").write_text("angry transcript")
+    (sam / "angry.txt").write_text("angry transcript", encoding="utf-8")
     (sam / "happy.wav").write_bytes(b"riff-happy")
     # No happy.txt — should fall back to default.txt
-    (sam / "description.txt").write_text("Test voice")
+    (sam / "description.txt").write_text("Test voice", encoding="utf-8")
 
     # Second voice with no transcript at all — exercises the warning path
     bare = voices / "bare"
@@ -86,7 +88,7 @@ def test_voice_with_no_transcript_loads_with_empty_ref_text(vp):
 
 def test_bare_name_resolves_to_default_wav(vp):
     p = vp.get_profile("samantha")
-    assert p.ref_audio.endswith("/samantha/default.wav")
+    assert Path(p.ref_audio).as_posix().endswith("/samantha/default.wav")
     assert p.ref_text == "default transcript"
 
 
@@ -94,9 +96,9 @@ def test_bare_name_resolves_to_default_wav(vp):
 
 def test_indexed_selector_picks_sorted_sample(vp):
     # Sorted: angry, default, happy
-    assert vp.get_profile("samantha[0]").ref_audio.endswith("/angry.wav")
-    assert vp.get_profile("samantha[1]").ref_audio.endswith("/default.wav")
-    assert vp.get_profile("samantha[2]").ref_audio.endswith("/happy.wav")
+    assert Path(vp.get_profile("samantha[0]").ref_audio).as_posix().endswith("/angry.wav")
+    assert Path(vp.get_profile("samantha[1]").ref_audio).as_posix().endswith("/default.wav")
+    assert Path(vp.get_profile("samantha[2]").ref_audio).as_posix().endswith("/happy.wav")
 
 
 def test_indexed_transcript_falls_back_to_default_txt(vp):
@@ -125,7 +127,7 @@ def test_index_out_of_range_raises_loud(vp):
 
 def test_relative_path_resolves_inside_voice_dir(vp):
     p = vp.get_profile("samantha/angry.wav")
-    assert p.ref_audio.endswith("/samantha/angry.wav")
+    assert Path(p.ref_audio).as_posix().endswith("/samantha/angry.wav")
     assert p.ref_text == "angry transcript"
 
 
@@ -145,7 +147,7 @@ def test_absolute_path_picks_up_sibling_sidecar(vp, tmp_path):
     """An existing clip with a <basename>.txt sidecar resolves ref_text."""
     clip = tmp_path / "louis-ck-bit.wav"
     clip.write_bytes(b"riff-clip")
-    (tmp_path / "louis-ck-bit.txt").write_text("  so anyway, the thing is  \n")
+    (tmp_path / "louis-ck-bit.txt").write_text("  so anyway, the thing is  \n", encoding="utf-8")
 
     p = vp.get_profile(str(clip))
     assert p.ref_audio == str(clip)
@@ -156,7 +158,7 @@ def test_absolute_path_falls_back_to_default_txt(vp, tmp_path):
     """No matching-basename sidecar -> default.txt in the same dir is used."""
     clip = tmp_path / "take-3.wav"
     clip.write_bytes(b"riff-clip")
-    (tmp_path / "default.txt").write_text("default clip transcript")
+    (tmp_path / "default.txt").write_text("default clip transcript", encoding="utf-8")
 
     p = vp.get_profile(str(clip))
     assert p.ref_text == "default clip transcript"
@@ -185,18 +187,18 @@ def test_parse_relative_path_is_made_absolute(vp):
     """./ and ../ exprs parse to (None, <absolute path>)."""
     name, sel = vp.parse_voice_expr("./clip.wav")
     assert name is None
-    assert sel.startswith("/") and sel.endswith("/clip.wav")
+    assert os.path.isabs(sel) and Path(sel).as_posix().endswith("/clip.wav")
 
     name, sel = vp.parse_voice_expr("../clip.wav")
     assert name is None
-    assert sel.startswith("/") and sel.endswith("/clip.wav")
+    assert os.path.isabs(sel) and Path(sel).as_posix().endswith("/clip.wav")
 
 
 def test_relative_path_resolves_against_cwd(vp, tmp_path, monkeypatch):
     """`--voice ./clip.wav` resolves relative to the CWD, with sidecar."""
     monkeypatch.chdir(tmp_path)
     (tmp_path / "ray.wav").write_bytes(b"riff-ray")
-    (tmp_path / "ray.txt").write_text("  what are you doing here  \n")
+    (tmp_path / "ray.txt").write_text("  what are you doing here  \n", encoding="utf-8")
 
     p = vp.get_profile("./ray.wav")
     assert p.ref_audio == str(tmp_path / "ray.wav")
@@ -234,7 +236,7 @@ def test_relative_path_preserves_symlink_for_sidecar(vp, tmp_path, monkeypatch):
     default.txt sidecar is picked up — abspath must not resolve the symlink."""
     monkeypatch.chdir(tmp_path)
     (tmp_path / "take-7.wav").write_bytes(b"riff-real")
-    (tmp_path / "default.txt").write_text("the default transcript")
+    (tmp_path / "default.txt").write_text("the default transcript", encoding="utf-8")
     (tmp_path / "default.wav").symlink_to(tmp_path / "take-7.wav")
 
     p = vp.get_profile("./default.wav")
@@ -297,7 +299,7 @@ def _make_voice(parent, name, wav_bytes=b"riff", txt="transcript"):
     d = parent / name
     d.mkdir(parents=True)
     (d / "default.wav").write_bytes(wav_bytes)
-    (d / "default.txt").write_text(txt)
+    (d / "default.txt").write_text(txt, encoding="utf-8")
     return d
 
 
@@ -345,18 +347,18 @@ def test_grouped_voice_keyed_by_canonical_id(vp_grouped):
     assert "bobs-burgers/bob" in profiles
     assert "bobs-burgers/linda" in profiles
     assert "bob" not in profiles  # no longer leaf-keyed
-    assert profiles["bobs-burgers/bob"].ref_audio.endswith("/bobs-burgers/bob/default.wav")
+    assert Path(profiles["bobs-burgers/bob"].ref_audio).as_posix().endswith("/bobs-burgers/bob/default.wav")
     # Bare-leaf lookup still resolves (unambiguous leaf -> canonical id).
-    assert vp_grouped.get_profile("bob").ref_audio.endswith("/bobs-burgers/bob/default.wav")
+    assert Path(vp_grouped.get_profile("bob").ref_audio).as_posix().endswith("/bobs-burgers/bob/default.wav")
 
 
 def test_three_deep_nested_voice_loads(vp_grouped, grouped_voices_dir):
     profiles = vp_grouped.load_profiles()
     assert "star-trek/tng/picard" in profiles
-    assert profiles["star-trek/tng/picard"].ref_audio.endswith(
+    assert Path(profiles["star-trek/tng/picard"].ref_audio).as_posix().endswith(
         "/star-trek/tng/picard/default.wav"
     )
-    assert vp_grouped.get_profile("picard").ref_audio.endswith(
+    assert Path(vp_grouped.get_profile("picard").ref_audio).as_posix().endswith(
         "/star-trek/tng/picard/default.wav"
     )
 
@@ -385,9 +387,9 @@ def test_indexed_selector_works_for_grouped_voice(tmp_path, monkeypatch):
     bob_dir = voices / "bobs-burgers" / "bob"
     bob_dir.mkdir(parents=True)
     (bob_dir / "default.wav").write_bytes(b"d")
-    (bob_dir / "default.txt").write_text("default")
+    (bob_dir / "default.txt").write_text("default", encoding="utf-8")
     (bob_dir / "angry.wav").write_bytes(b"a")
-    (bob_dir / "angry.txt").write_text("angry")
+    (bob_dir / "angry.txt").write_text("angry", encoding="utf-8")
 
     monkeypatch.setenv("VOICEMODE_VOICES_DIR", str(voices))
     monkeypatch.delenv("VOICEMODE_REMOTE_VOICES_DIR", raising=False)
@@ -399,7 +401,7 @@ def test_indexed_selector_works_for_grouped_voice(tmp_path, monkeypatch):
     importlib.reload(voice_profiles)
 
     p = voice_profiles.get_profile("bob[0]")
-    assert p.ref_audio.endswith("/bobs-burgers/bob/angry.wav")
+    assert Path(p.ref_audio).as_posix().endswith("/bobs-burgers/bob/angry.wav")
     assert p.ref_text == "angry"
 
 
@@ -446,10 +448,10 @@ def test_collision_registers_both_qualified_forms_bare_is_ambiguous(tmp_path, mo
     assert "the-simpsons/bob" in msg
 
     # Each qualified form resolves cleanly.
-    assert voice_profiles.get_profile("bobs-burgers/bob").ref_audio.endswith(
+    assert Path(voice_profiles.get_profile("bobs-burgers/bob").ref_audio).as_posix().endswith(
         "/bobs-burgers/bob/default.wav"
     )
-    assert voice_profiles.get_profile("the-simpsons/bob").ref_audio.endswith(
+    assert Path(voice_profiles.get_profile("the-simpsons/bob").ref_audio).as_posix().endswith(
         "/the-simpsons/bob/default.wav"
     )
 
@@ -492,7 +494,7 @@ def test_top_level_voice_description_has_no_suffix(tmp_path, monkeypatch):
     voices = tmp_path / "voices"
     voices.mkdir()
     alan = _make_voice(voices, "alan")
-    (alan / "description.txt").write_text("Australian rock voice.")
+    (alan / "description.txt").write_text("Australian rock voice.", encoding="utf-8")
 
     monkeypatch.setenv("VOICEMODE_VOICES_DIR", str(voices))
     monkeypatch.delenv("VOICEMODE_REMOTE_VOICES_DIR", raising=False)
@@ -512,7 +514,7 @@ def test_grouped_voice_description_gets_suffix(tmp_path, monkeypatch):
     voices = tmp_path / "voices"
     voices.mkdir()
     bob = _make_voice(voices, "bobs-burgers/bob")
-    (bob / "description.txt").write_text("Bob Belcher, burger flipper.")
+    (bob / "description.txt").write_text("Bob Belcher, burger flipper.", encoding="utf-8")
 
     monkeypatch.setenv("VOICEMODE_VOICES_DIR", str(voices))
     monkeypatch.delenv("VOICEMODE_REMOTE_VOICES_DIR", raising=False)
@@ -533,7 +535,7 @@ def test_multi_level_grouped_voice_uses_joined_relative_path(
     voices = tmp_path / "voices"
     voices.mkdir()
     picard = _make_voice(voices, "star-trek/tng/picard")
-    (picard / "description.txt").write_text("Make it so.")
+    (picard / "description.txt").write_text("Make it so.", encoding="utf-8")
 
     monkeypatch.setenv("VOICEMODE_VOICES_DIR", str(voices))
     monkeypatch.delenv("VOICEMODE_REMOTE_VOICES_DIR", raising=False)
@@ -583,12 +585,12 @@ def test_subdirs_of_voice_dir_are_not_walked(tmp_path, monkeypatch):
     sam = voices / "samantha"
     sam.mkdir()
     (sam / "default.wav").write_bytes(b"d")
-    (sam / "default.txt").write_text("default")
+    (sam / "default.txt").write_text("default", encoding="utf-8")
 
     samples = sam / "samples"
     samples.mkdir()
     (samples / "default.wav").write_bytes(b"d")  # tempting!
-    (samples / "default.txt").write_text("inner")
+    (samples / "default.txt").write_text("inner", encoding="utf-8")
 
     monkeypatch.setenv("VOICEMODE_VOICES_DIR", str(voices))
     monkeypatch.delenv("VOICEMODE_REMOTE_VOICES_DIR", raising=False)
@@ -634,7 +636,7 @@ def test_voice_md_frontmatter_transcript_resolves_ref_text(tmp_path, monkeypatch
     lupe = voices / "lupe"
     lupe.mkdir()
     (lupe / "default.wav").write_bytes(b"riff-lupe")
-    (lupe / "voice.md").write_text(_clone_add_voice_md("the quick brown fox jumped"))
+    (lupe / "voice.md").write_text(_clone_add_voice_md("the quick brown fox jumped"), encoding="utf-8")
     # No default.txt — this is exactly the broken clone-add layout.
 
     monkeypatch.setenv("VOICEMODE_VOICES_DIR", str(voices))
@@ -659,7 +661,7 @@ def test_voice_md_frontmatter_decodes_escaped_characters(tmp_path, monkeypatch):
     lupe = voices / "lupe"
     lupe.mkdir()
     (lupe / "default.wav").write_bytes(b"riff-lupe")
-    (lupe / "voice.md").write_text(_clone_add_voice_md('she said "hi" — then left'))
+    (lupe / "voice.md").write_text(_clone_add_voice_md('she said "hi" — then left'), encoding="utf-8")
 
     monkeypatch.setenv("VOICEMODE_VOICES_DIR", str(voices))
     monkeypatch.delenv("VOICEMODE_REMOTE_VOICES_DIR", raising=False)
@@ -681,8 +683,8 @@ def test_txt_sidecar_wins_over_voice_md_frontmatter(tmp_path, monkeypatch):
     lupe = voices / "lupe"
     lupe.mkdir()
     (lupe / "default.wav").write_bytes(b"riff-lupe")
-    (lupe / "default.txt").write_text("sidecar transcript")
-    (lupe / "voice.md").write_text(_clone_add_voice_md("frontmatter transcript"))
+    (lupe / "default.txt").write_text("sidecar transcript", encoding="utf-8")
+    (lupe / "voice.md").write_text(_clone_add_voice_md("frontmatter transcript"), encoding="utf-8")
 
     monkeypatch.setenv("VOICEMODE_VOICES_DIR", str(voices))
     monkeypatch.delenv("VOICEMODE_REMOTE_VOICES_DIR", raising=False)
@@ -704,7 +706,7 @@ def test_voice_md_without_transcript_field_loads_empty_ref_text(tmp_path, monkey
     lupe = voices / "lupe"
     lupe.mkdir()
     (lupe / "default.wav").write_bytes(b"riff-lupe")
-    (lupe / "voice.md").write_text("---\nname: lupe\n---\n\nNo transcript here.\n")
+    (lupe / "voice.md").write_text("---\nname: lupe\n---\n\nNo transcript here.\n", encoding="utf-8")
 
     monkeypatch.setenv("VOICEMODE_VOICES_DIR", str(voices))
     monkeypatch.delenv("VOICEMODE_REMOTE_VOICES_DIR", raising=False)

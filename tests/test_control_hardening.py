@@ -18,6 +18,8 @@ import socket
 
 import pytest
 
+from tests.conftest import requires_af_unix
+
 from voice_mode import config
 from voice_mode.control_channel import (
     CONTROL_INTENTS,
@@ -78,6 +80,7 @@ class TestInputBounds:
 
 # --- F3: peer-credential helper -------------------------------------------
 
+@requires_af_unix
 class TestPeerCredential:
     def test_peer_uid_of_local_connection_is_us(self):
         """A socketpair is connected within this process -- the peer is us."""

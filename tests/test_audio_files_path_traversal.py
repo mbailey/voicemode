@@ -55,7 +55,7 @@ def isolated_audio_dir(tmp_path, monkeypatch):
 def sensitive_outside_file(tmp_path):
     """Create a file *outside* AUDIO_DIR that traversal might reach."""
     secret = tmp_path / "secret.txt"
-    secret.write_text("SHOULD NOT LEAK")
+    secret.write_text("SHOULD NOT LEAK", encoding="utf-8")
     return secret
 
 
