@@ -3178,6 +3178,24 @@ def _param(name: str):
     return Field(description=_PARAM_DESCRIPTIONS[name])
 
 
+def _silence_detection_metadata(
+    vad_aggressiveness: Optional[int], disable_silence_detection: bool
+) -> dict:
+    """The silence-detection block recorded in the exchange log.
+
+    The recording uses the per-call level when one is given and the configured
+    default otherwise (see record_audio_with_silence_detection), so the log
+    reports the level the call actually used rather than always the default.
+    """
+    return {
+        "enabled": not (DISABLE_SILENCE_DETECTION or disable_silence_detection),
+        "vad_aggressiveness": (
+            vad_aggressiveness if vad_aggressiveness is not None else VAD_AGGRESSIVENESS
+        ),
+        "silence_threshold_ms": SILENCE_THRESHOLD_MS,
+    }
+
+
 async def _converse_core(
     message: Annotated[Optional[str], _param("message")] = None,
     turns: Annotated[Optional[list], _param("turns")] = None,
@@ -4205,11 +4223,9 @@ async def _converse_core(
                         audio_file=os.path.basename(listen_result.audio_path) if listen_result.audio_path else None,
                         transport=transport,
                         timing=stt_timing_str,
-                        silence_detection={
-                            "enabled": not (DISABLE_SILENCE_DETECTION or disable_silence_detection),
-                            "vad_aggressiveness": VAD_AGGRESSIVENESS,
-                            "silence_threshold_ms": SILENCE_THRESHOLD_MS
-                        },
+                        silence_detection=_silence_detection_metadata(
+                            vad_aggressiveness, disable_silence_detection
+                        ),
                         # Add timing metrics
                         transcription_time=timings.get('stt'),
                         total_turnaround_time=None  # Will be calculated and added later

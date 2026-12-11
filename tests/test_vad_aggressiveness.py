@@ -96,3 +96,29 @@ class TestVADAggressiveness:
         # Should use the default VAD_AGGRESSIVENESS from config
         mock_vad.Vad.assert_called_with(VAD_AGGRESSIVENESS)
     
+
+
+class TestExchangeLogSilenceMetadata:
+    """The exchange log must record the level the call used, not the default."""
+
+    def test_per_call_level_is_recorded(self):
+        from voice_mode.tools.converse import _silence_detection_metadata
+
+        assert _silence_detection_metadata(1, False)["vad_aggressiveness"] == 1
+
+    def test_default_level_is_recorded_when_no_level_is_given(self):
+        from voice_mode.tools.converse import _silence_detection_metadata
+        from voice_mode.config import VAD_AGGRESSIVENESS
+
+        assert _silence_detection_metadata(None, False)["vad_aggressiveness"] == VAD_AGGRESSIVENESS
+
+    def test_level_zero_is_kept(self):
+        from voice_mode.tools.converse import _silence_detection_metadata
+
+        assert _silence_detection_metadata(0, False)["vad_aggressiveness"] == 0
+
+    def test_enabled_flag_follows_the_request(self):
+        from voice_mode.tools.converse import _silence_detection_metadata
+
+        assert _silence_detection_metadata(2, True)["enabled"] is False
+        assert _silence_detection_metadata(2, False)["enabled"] is True
