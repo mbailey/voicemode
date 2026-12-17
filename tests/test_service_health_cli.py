@@ -48,6 +48,7 @@ def test_mlx_audio_list_body_does_not_crash():
     assert 'is responding' in result.output
 
 
+@pytest.mark.needs_localhost   # binds a port on 127.0.0.1
 def test_voicemode_listening():
     server = socket.socket()
     server.bind(('127.0.0.1', 0))
@@ -62,6 +63,7 @@ def test_voicemode_listening():
     assert f'listening on port {port}' in result.output
 
 
+@pytest.mark.needs_localhost   # binds a port on 127.0.0.1
 def test_voicemode_not_listening_is_reported_not_unknown():
     probe = socket.socket()
     probe.bind(('127.0.0.1', 0))

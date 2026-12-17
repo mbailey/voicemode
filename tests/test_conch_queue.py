@@ -988,6 +988,7 @@ def _register_worker(session_id, queue, lock_file, expires):
 
 
 class TestConcurrency:
+    @pytest.mark.needs_host   # multiprocessing's semaphores: the fence refuses sem_open
     def test_concurrent_registration_yields_distinct_order(self):
         """N processes registering concurrently get distinct seqs and a stable
         total order that every reader agrees on."""

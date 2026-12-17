@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `VOICEMODE_CONFIG_WALK_STOP` names a directory where the search for a project
+  `voicemode.env` stops: VoiceMode looks there last and never climbs above it. The
+  test suite sets it to the checkout and gives itself a HOME of its own, so running
+  the tests no longer reads your own `~/.voicemode/voicemode.env`.
 - `voicemode uninstall` removes VoiceMode from your home directory on macOS and Linux.
   It prints the full plan before it changes anything: `--dry-run` shows it and stops,
   and a real run asks first (or takes `--yes`). It stops and removes VoiceMode's
