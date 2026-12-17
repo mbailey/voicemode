@@ -1,6 +1,8 @@
 """Shared test fixtures and configuration for VoiceMode tests."""
 
+import atexit
 import os
+import shutil
 import sys
 import tempfile
 import subprocess
@@ -17,7 +19,9 @@ import pytest_asyncio
 # The walk up from the working directory for a project voicemode.env stops at this checkout
 # (VOICEMODE_CONFIG_WALK_STOP), since a checkout lives under the real home and the walk would
 # otherwise reach ~/.voicemode/voicemode.env as a project file (Cora's rule B, 03:28 18 Dec 2026).
-os.environ["HOME"] = tempfile.mkdtemp(prefix="vm-test-home-")
+_SESSION_HOME = tempfile.mkdtemp(prefix="vm-test-home-")
+os.environ["HOME"] = _SESSION_HOME
+atexit.register(shutil.rmtree, _SESSION_HOME, ignore_errors=True)   # one per process: each xdist worker and the controller
 os.environ["VOICEMODE_CONFIG_WALK_STOP"] = str(Path(__file__).resolve().parent.parent)
 
 # Add voice_mode to path for testing
