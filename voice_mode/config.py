@@ -142,9 +142,14 @@ def find_voicemode_env_files() -> list[Path]:
     if global_config.exists():
         config_files.append(global_config)
     
-    # Then walk up directory tree for project-specific configs (higher priority)
+    # Then walk up directory tree for project-specific configs (higher priority).
+    # VOICEMODE_CONFIG_WALK_STOP names a directory the walk looks in last: it
+    # never climbs above it (the test suite sets it to the checkout, so no run
+    # reads a developer's real ~/.voicemode through the walk).
     current_dir = Path.cwd()
     project_configs = []
+    walk_stop = os.environ.get("VOICEMODE_CONFIG_WALK_STOP")
+    stop_dir = Path(walk_stop).expanduser().resolve() if walk_stop else None
     
     while current_dir != current_dir.parent:
         # Check for standalone .voicemode.env first
@@ -159,7 +164,10 @@ def find_voicemode_env_files() -> list[Path]:
         if dir_file.exists() and dir_file != global_config:
             project_configs.append(dir_file)
             break  # Stop at first found (closest wins)
-        
+
+        if stop_dir is not None and current_dir.resolve() == stop_dir:
+            break  # VOICEMODE_CONFIG_WALK_STOP: looked here, climb no higher
+
         current_dir = current_dir.parent
     
     # Add project configs (they were collected closest-first, so add as-is)

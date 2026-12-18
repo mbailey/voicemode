@@ -334,6 +334,7 @@ class TestTokenStorage:
 class TestPortSelection:
     """Test port selection for callback server."""
 
+    @pytest.mark.needs_localhost   # binds a port on 127.0.0.1
     def test_find_available_port_returns_port_in_range(self):
         """Test that find_available_port returns a port in the valid range."""
         port = find_available_port()
@@ -341,6 +342,7 @@ class TestPortSelection:
         # Should get a port (unless all are busy, which is unlikely in tests)
         assert port is None or CALLBACK_PORT_START <= port <= CALLBACK_PORT_END
 
+    @pytest.mark.needs_localhost   # binds a port on 127.0.0.1
     def test_find_available_port_with_busy_port(self):
         """Test fallback when primary port is busy."""
         # Try to occupy the first port by binding AND listening
@@ -366,6 +368,7 @@ class TestPortSelection:
         finally:
             sock.close()
 
+    @pytest.mark.needs_localhost   # binds a port on 127.0.0.1
     def test_find_available_port_returns_none_when_all_busy(self):
         """Test that find_available_port returns None when all ports are busy."""
         # Occupy all ports in range by binding AND listening
@@ -397,6 +400,7 @@ class TestPortSelection:
 class TestCallbackServer:
     """Test the OAuth callback server."""
 
+    @pytest.mark.needs_localhost   # binds a port on 127.0.0.1
     def test_server_starts_and_stops(self):
         """Test that server can start and stop."""
         port = find_available_port()
@@ -421,6 +425,7 @@ class TestCallbackServer:
         server = CallbackServer(8765)
         assert server.redirect_uri == "http://localhost:8765/callback"
 
+    @pytest.mark.needs_localhost   # binds a port on 127.0.0.1
     def test_wait_for_callback_timeout(self):
         """Test that wait_for_callback returns None on timeout."""
         port = find_available_port()

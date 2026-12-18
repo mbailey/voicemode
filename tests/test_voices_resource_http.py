@@ -42,6 +42,8 @@ import uvicorn
 from fastmcp.client import Client
 from fastmcp.client.transports import FastMCPTransport, StreamableHttpTransport
 
+pytestmark = pytest.mark.needs_localhost   # every test here serves MCP over HTTP on 127.0.0.1
+
 
 # ---------- deterministic enumerator -------------------------------------
 

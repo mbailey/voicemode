@@ -1,6 +1,8 @@
 """Shared test fixtures and configuration for VoiceMode tests."""
 
+import atexit
 import os
+import shutil
 import sys
 import tempfile
 import subprocess
@@ -8,6 +10,19 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import pytest_asyncio
+
+# Hermetic suites (design v2): voice_mode.config reads, and may write, ~/.voicemode/voicemode.env
+# when it is first imported, which is at collection, before isolate_home_directory below can
+# redirect Path.home(). So the session takes a HOME of its own before anything imports voice_mode:
+# no run reads the developer's real config, and in a worker's fence, which denies the real home,
+# the suite collects. Each xdist worker loads this file, so each has its own.
+# The walk up from the working directory for a project voicemode.env stops at this checkout
+# (VOICEMODE_CONFIG_WALK_STOP), since a checkout lives under the real home and the walk would
+# otherwise reach ~/.voicemode/voicemode.env as a project file (Cora's rule B, 03:28 18 Dec 2026).
+_SESSION_HOME = tempfile.mkdtemp(prefix="vm-test-home-")
+os.environ["HOME"] = _SESSION_HOME
+atexit.register(shutil.rmtree, _SESSION_HOME, ignore_errors=True)   # one per process: each xdist worker and the controller
+os.environ["VOICEMODE_CONFIG_WALK_STOP"] = str(Path(__file__).resolve().parent.parent)
 
 # Add voice_mode to path for testing
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -26,6 +41,25 @@ def pytest_configure(config):
     collection time (this repo has such a file).
     """
     _audio_guard_plugin.install(config)
+    for name, why in HERMETIC_MARKS.items():
+        config.addinivalue_line("markers", f"{name}: {why}; skipped when HERMETIC=1")
+
+
+# The worker fence's two marks (hermetic suites design v2, Lever B2), as atomnote's conftest has them.
+# Each is skipped when HERMETIC=1; a host run is unchanged.
+HERMETIC_MARKS = {
+    "needs_localhost": "binds or connects a TCP port on 127.0.0.1",
+    "needs_host": "needs the host: POSIX semaphores (multiprocessing), the process table (ps), a pty, a sibling repo",
+}
+
+
+def pytest_collection_modifyitems(config, items):
+    if os.environ.get("HERMETIC") == "1":
+        for item in items:
+            for name in HERMETIC_MARKS:
+                if item.get_closest_marker(name):
+                    item.add_marker(pytest.mark.skip(reason=f"{name}: HERMETIC=1"))
+                    break
 
 
 # Commands that should never run in tests - these affect system services
@@ -126,6 +160,9 @@ def isolate_home_directory(tmp_path, monkeypatch):
     - Services potentially starting automatically
     - Developer's local service configuration being affected
     """
+    # Re-pinned for every test: a test that clears os.environ and leaks it must not let the
+    # next one's walk (or its child's) climb to the real ~/.voicemode.
+    monkeypatch.setenv("VOICEMODE_CONFIG_WALK_STOP", str(Path(__file__).resolve().parent.parent))
     fake_home = tmp_path / "home"
     fake_home.mkdir()
 

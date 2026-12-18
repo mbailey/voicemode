@@ -367,6 +367,7 @@ class TestConchAtomicLocking:
         held = conch.release()
         assert held == 0.0
 
+    @pytest.mark.needs_host   # multiprocessing's semaphores: the fence refuses sem_open
     def test_atomic_acquisition_multiprocess(self):
         """Only one process can acquire at a time (multiprocessing test)."""
         results = multiprocessing.Queue()
@@ -394,6 +395,7 @@ class TestConchAtomicLocking:
         acquired_count = sum(1 for _, acq in acquisitions if acq)
         assert acquired_count == 1, f"Expected 1 acquisition, got {acquired_count}: {acquisitions}"
 
+    @pytest.mark.needs_host   # multiprocessing's semaphores: the fence refuses sem_open
     def test_sequential_acquisition_after_release_multiprocess(self):
         """After first process releases, second can acquire (multiprocessing)."""
         results = multiprocessing.Queue()
