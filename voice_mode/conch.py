@@ -525,11 +525,37 @@ class Conch:
 
         age_seconds = (datetime.now() - acquired_time).total_seconds()
         if age_seconds > lock_expiry:
+            # A lock whose kernel flock is still held is not stale, whatever its
+            # stamp says: a long answer can run past the window legitimately, and
+            # unlinking it would leave the holder flocking an unlinked inode while
+            # the next caller locks a fresh one, so both hold "the" conch (#597).
+            if self._flock_is_held():
+                return
             # Lock is stale - forcibly remove it
             try:
                 self.LOCK_FILE.unlink()
             except OSError:
                 pass
+
+    def _flock_is_held(self) -> bool:
+        """True when another handle still holds the kernel lock on LOCK_FILE.
+
+        Probed by trying to take the exclusive lock ourselves: it fails while a
+        holder has it, and taking it means the file is free (we release at once).
+        """
+        try:
+            fd = os.open(str(self.LOCK_FILE), os.O_RDWR)
+        except OSError:
+            return False
+        try:
+            lock_exclusive(fd)
+        except OSError:
+            return True
+        else:
+            unlock(fd)
+            return False
+        finally:
+            os.close(fd)
 
     def release(self, hold: bool = False, spoke: bool = True) -> float:
         """Release the lock and return seconds held.
