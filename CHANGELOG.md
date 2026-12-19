@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [9.2.2] - 2026-12-20
+
 ### Fixed
 
 - A fresh install of the mlx-audio service no longer gives silent Kokoro
