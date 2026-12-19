@@ -86,6 +86,11 @@ MLX_AUDIO_EXTRAS: List[str] = [
     "webrtcvad",           # voice activity detection
     "python-multipart",    # multipart/form-data on /v1/audio/transcriptions
     "setuptools<81",       # pinned to keep pkg_resources available
+    # torch 2.16.0 (2026-12-17) dropped torch.jit.script; misaki[en] pulls
+    # spaCy's curated-transformers, which decorates with it at import, so
+    # every Kokoro render died (HTTP 200, empty body) on a fresh install.
+    # Lift once curated-transformers or misaki stops needing it.
+    "torch<2.16",
     "sounddevice",         # audio device interface
     "soundfile",           # libsndfile bindings
     "librosa",             # audio analysis (Whisper preprocessing)

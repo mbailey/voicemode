@@ -115,6 +115,7 @@ class TestExtrasList:
         "webrtcvad",
         "python-multipart",
         "setuptools<81",
+        "torch<2.16",
         "sounddevice",
         "soundfile",
         "librosa",
@@ -131,8 +132,16 @@ class TestExtrasList:
         """
         return spec.split(" @ ", 1)[0].strip()
 
-    def test_extras_list_has_exactly_twelve_entries(self):
-        assert len(MLX_AUDIO_EXTRAS) == 12
+    def test_extras_list_has_exactly_thirteen_entries(self):
+        assert len(MLX_AUDIO_EXTRAS) == 13
+
+    def test_torch_capped_below_2_16(self):
+        # torch 2.16 has no torch.jit.script, which curated-transformers
+        # (via misaki[en]) calls at import: Kokoro renders an empty body.
+        assert "torch<2.16" in MLX_AUDIO_EXTRAS
+        assert "--with" in _build_install_cmd(False)
+        cmd = _build_install_cmd(False)
+        assert cmd[cmd.index("torch<2.16") - 1] == "--with"
 
     def test_extras_list_matches_canonical(self):
         # Order isn't semantically meaningful but matching it keeps diffs
