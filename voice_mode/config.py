@@ -429,6 +429,11 @@ VOICEMODE_VOICES=af_sky
 # Initial silence grace period before VAD starts (default: 1.0)
 # VOICEMODE_INITIAL_SILENCE_GRACE_PERIOD=1.0
 
+# Microphone recording rate in Hz (default: 24000, the playback rate).
+# A mic with no 24 kHz mode can record only silence there: a Blue Yeti
+# offers 44100 or 48000. Set a rate your mic supports.
+# VOICEMODE_RECORDING_SAMPLE_RATE=24000
+
 # Audio feedback chime timing
 # Silence before chime in seconds - helps Bluetooth devices wake up (default: 0.1)
 # VOICEMODE_CHIME_LEADING_SILENCE=0.1
@@ -1122,6 +1127,40 @@ SOUNDFONTS_ENABLED = env_bool("VOICEMODE_SOUNDFONTS_ENABLED", True)
 # Audio parameters
 SAMPLE_RATE = 24000  # Standard TTS sample rate for both OpenAI and Kokoro
 CHANNELS = 1
+
+# Microphone capture rate (#491), apart from SAMPLE_RATE, the playback rate.
+# A mic with no 24 kHz mode (a Blue Yeti offers 44.1 or 48 kHz) can open at
+# 24 kHz and record only silence. VOICEMODE_RECORDING_SAMPLE_RATE sets a rate
+# the mic supports; the default, SAMPLE_RATE, records as before.
+RECORDING_SAMPLE_RATE_MIN = 8000
+RECORDING_SAMPLE_RATE_MAX = 192000
+
+
+def recording_sample_rate() -> int:
+    """The capture rate: VOICEMODE_RECORDING_SAMPLE_RATE, else SAMPLE_RATE.
+
+    Unset or empty means SAMPLE_RATE. A value that is not a whole number of
+    Hz from RECORDING_SAMPLE_RATE_MIN to RECORDING_SAMPLE_RATE_MAX is ignored
+    with a warning, so a typo never stops the server from starting.
+    """
+    raw = os.getenv("VOICEMODE_RECORDING_SAMPLE_RATE", "").strip()
+    if not raw:
+        return SAMPLE_RATE
+    try:
+        rate = int(raw)
+    except ValueError:
+        rate = None
+    if rate is None or not RECORDING_SAMPLE_RATE_MIN <= rate <= RECORDING_SAMPLE_RATE_MAX:
+        logging.getLogger("voicemode").warning(
+            f"VOICEMODE_RECORDING_SAMPLE_RATE={raw!r} is not a rate in Hz from "
+            f"{RECORDING_SAMPLE_RATE_MIN} to {RECORDING_SAMPLE_RATE_MAX}; "
+            f"recording at {SAMPLE_RATE}"
+        )
+        return SAMPLE_RATE
+    return rate
+
+
+RECORDING_SAMPLE_RATE = recording_sample_rate()
 
 # ==================== SILENCE DETECTION CONFIGURATION ====================
 
