@@ -26,7 +26,10 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 uvx voice-mode-install
 
 # Add to Claude Code MCP
-claude mcp add --scope user voicemode -- uvx --refresh --from voice-mode voicemode-mcp-launcher
+claude mcp add --scope user voicemode -- uvx --from voice-mode voicemode-mcp-launcher
+
+# To update VoiceMode later, run this once (not on every launch: see #584)
+uvx --refresh --from voice-mode voicemode --version
 ```
 
 The installer will:

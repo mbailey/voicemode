@@ -50,7 +50,7 @@ jobs:
         echo "uvx voice-mode-install" >> $GITHUB_OUTPUT
         echo "" >> $GITHUB_OUTPUT
         echo "# Add to Claude Code MCP" >> $GITHUB_OUTPUT
-        echo "claude mcp add --scope user voicemode -- uvx --refresh voice-mode" >> $GITHUB_OUTPUT
+        echo "claude mcp add --scope user voicemode -- uvx voice-mode" >> $GITHUB_OUTPUT
         echo '```' >> $GITHUB_OUTPUT
         echo "" >> $GITHUB_OUTPUT
         echo "### Alternative: Direct Installation" >> $GITHUB_OUTPUT

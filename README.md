@@ -59,7 +59,10 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 uvx voice-mode-install
 
 # Add to Claude Code
-claude mcp add --scope user voicemode -- uvx --refresh --from voice-mode voicemode-mcp-launcher
+claude mcp add --scope user voicemode -- uvx --from voice-mode voicemode-mcp-launcher
+
+# To update VoiceMode later, run this once (not on every launch: see #584)
+uvx --refresh --from voice-mode voicemode --version
 
 # Optional: Add an OpenAI API key as a fallback for local services.
 # A Kokoro voice (af_sky, ...) is not swapped for an OpenAI one by default;
