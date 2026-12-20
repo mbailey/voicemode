@@ -1210,7 +1210,7 @@ async def stream_with_buffering(
                     metrics.ttfa = time.perf_counter() - start_time
 
                 if play_final:
-                    stream.write(samples)
+                    await _write_without_blocking(stream, samples)
                     metrics.chunks_played += len(samples) // 1024
                 pcm_parts.append(_float_samples_to_pcm16(samples))
 
