@@ -245,13 +245,13 @@ class Conch:
         os.fsync(self._fd)
 
     @classmethod
-    def _held_by_other(cls) -> bool:
+    def _held_by_other(cls, session_id: Optional[str] = None) -> bool:
         """True if the lock file marks a live, non-expired *hold* by another process.
 
         Holds persist between turns with the kernel flock released, so a naive
         ``flock`` would succeed and steal a reserved floor. Acquirers must
         consult this explicitly. Returns False for: no file, no ``held`` flag,
-        our own pid, a dead holder, or an idle-expired hold (those are all
+        our own pid and session, a dead holder, or an idle-expired hold (those are all
         safe to take — stale clearance unlinks dead/expired holds separately).
         """
         try:
@@ -261,8 +261,15 @@ class Conch:
         if not data.get("held"):
             return False
         pid = data.get("pid")
-        if pid is None or pid == os.getpid():
+        if pid is None:
             return False
+        if pid == os.getpid():
+            # One process can serve many sessions (``voicemode serve``, #521):
+            # a same-pid hold is another session's only when both session ids
+            # are known and differ. Unknown stays ours.
+            held_sid = data.get("session_id")
+            if held_sid is None or session_id is None or held_sid == session_id:
+                return False
         # Holder process alive? (psutil probe: os.kill(pid, 0) is NOT a
         # portable liveness check — on Windows signal 0 TERMINATES the target.)
         try:
@@ -404,7 +411,7 @@ class Conch:
 
         # Respect a live hold owned by another process. The flock is free
         # between turns, so without this we would clobber a reserved floor.
-        if self._held_by_other():
+        if self._held_by_other(self.session_id):
             return False
 
         # Respect a live waiter-queue grant for another session (VM-1613). On
