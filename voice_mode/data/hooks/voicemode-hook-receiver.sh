@@ -495,11 +495,16 @@ MAX_PLAYERS="${VOICEMODE_SOUNDFONT_MAX_PLAYERS:-3}"
 PLAYERS_DIR="$HOME/.voicemode/run/soundfont-players"
 mkdir -p "$PLAYERS_DIR" 2>/dev/null || true
 
-# Count live players; drop the record of any that has ended.
+# Count live players; drop the record of any that has ended, or that is
+# older than its timeout (its watchdog has killed it, so a reused pid must
+# not hold a slot; the folder outlives a reboot).
 live_players=0
+now_epoch=$(date +%s)
 for rec in "$PLAYERS_DIR"/*; do
   [[ -e "$rec" ]] || continue
-  if kill -0 "$(basename "$rec")" 2>/dev/null; then
+  started=$(cat "$rec" 2>/dev/null || true)
+  [[ "$started" =~ ^[0-9]+$ ]] || started=0
+  if kill -0 "$(basename "$rec")" 2>/dev/null && ((now_epoch - started <= SOUND_TIMEOUT + 2)); then
     live_players=$((live_players + 1))
   else
     rm -f "$rec"
@@ -515,9 +520,13 @@ fi
 # PLAYERS_DIR while it lives, and killed after SOUND_TIMEOUT seconds.
 play_bounded() {
   (
+    # The receiver runs under errexit; here a killed or failed player must
+    # not stop the subshell before it cancels the watchdog and clears the
+    # record (the Doctor's review of #632).
+    set +o errexit
     "$@" >/dev/null 2>&1 &
     player=$!
-    : >"$PLAYERS_DIR/$player"
+    date +%s >"$PLAYERS_DIR/$player"
     ( sleep "$SOUND_TIMEOUT"; kill -KILL "$player" 2>/dev/null ) >/dev/null 2>&1 &
     watchdog=$!
     wait "$player" 2>/dev/null

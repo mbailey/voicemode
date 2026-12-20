@@ -143,3 +143,39 @@ def test_a_bad_setting_falls_back_to_the_default(rig, bad):
     result = run(VOICEMODE_SOUNDFONT_TIMEOUT=bad)
     assert result.returncode == 0, result.stderr
     assert "timeout 5s" in result.stderr
+
+
+def records(home_env_run):
+    d = home_env_run
+    return [] if not d.exists() else sorted(p.name for p in d.iterdir())
+
+
+@pytest.fixture
+def players_dir(tmp_path):
+    return tmp_path / "home" / ".voicemode" / "run" / "soundfont-players"
+
+
+def test_a_timed_out_player_leaves_no_record(rig, players_dir):
+    run, player_pids, _ = rig
+    run(VOICEMODE_SOUNDFONT_TIMEOUT="1")
+    assert wait_for(lambda: len(player_pids()) == 1, 5)
+    # The receiver runs under errexit: a killed player must not stop the
+    # subshell before it clears its record (the Doctor's review).
+    assert wait_for(lambda: records(players_dir) == [], 4), records(players_dir)
+
+
+def test_a_failing_player_leaves_no_record(rig, players_dir, tmp_path):
+    run, _, _ = rig
+    failing = tmp_path / "bin" / "afplay"
+    failing.write_text("#!/usr/bin/env bash\nexit 1\n")
+    run(VOICEMODE_SOUNDFONT_TIMEOUT="30")
+    assert wait_for(lambda: records(players_dir) == [], 3), records(players_dir)
+
+
+def test_a_record_older_than_its_timeout_holds_no_slot(rig, players_dir):
+    run, _, _ = rig
+    players_dir.mkdir(parents=True, exist_ok=True)
+    # A live pid (this test's own) under a record from long ago: a reused pid.
+    (players_dir / str(os.getpid())).write_text("1000\n")
+    result = run(VOICEMODE_SOUNDFONT_TIMEOUT="30", VOICEMODE_SOUNDFONT_MAX_PLAYERS="1")
+    assert "players already running" not in result.stderr
