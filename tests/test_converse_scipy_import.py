@@ -54,13 +54,17 @@ def _fake_input_stream(events: list[str]):
             events.append(STREAM_EVENT)
             self._callback = callback
 
-        def __enter__(self):
+        def start(self):
+            # The recorder opens the stream with start() and closes it with a
+            # bounded abort()/close() (#622), no longer as a context manager.
             for _ in range(CHUNK_COUNT):
                 self._callback(np.ones((CHUNK_SAMPLES, 1), dtype=np.int16), CHUNK_SAMPLES, None, None)
-            return self
 
-        def __exit__(self, *_exc):
-            return False
+        def abort(self):
+            pass
+
+        def close(self):
+            pass
 
     return FakeInputStream
 
