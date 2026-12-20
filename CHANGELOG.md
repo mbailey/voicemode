@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A spoken notice when your speech goes through OpenAI: OpenAI shuts down `tts-1`,
+  `tts-1-hd` and `gpt-4o-mini-tts` on 6 January 2027 (#631). Once a day, after a reply
+  spoken by one of them, VoiceMode says so and points to local Kokoro
+  (`voicemode service install kokoro`). Never heard on Kokoro or any local voice.
+  `VOICEMODE_OPENAI_NOTICE=false` turns it off.
+
 ### Fixed
 
 - Soundfont players can no longer pile up and stall audio on macOS (#632). In a busy

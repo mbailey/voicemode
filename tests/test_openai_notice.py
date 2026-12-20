@@ -16,7 +16,7 @@ OPENAI = "https://api.openai.com/v1"
 TODAY = date(2026, 12, 21)
 
 
-@pytest.mark.parametrize("model", sorted(SUNSET_TTS_MODELS))
+@pytest.mark.parametrize("model", ["tts-1", "tts-1-hd", "gpt-4o-mini-tts"])
 def test_due_for_each_sunset_model(model, tmp_path):
     assert notice_due({"base_url": OPENAI, "model": model}, TODAY, tmp_path / "s")
 
