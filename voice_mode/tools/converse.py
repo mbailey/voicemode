@@ -931,10 +931,11 @@ async def _speak_turns_pipeline(
 
             # VM-1901 §5.4: this call used to discard `config` (the
             # underscore WAS the hole) — turns[] speech never appeared in
-            # the exchange log at all. Log immediately on success, per turn,
-            # with its own resolution (turns carry per-turn voice); mirrors
-            # the single-message path's log-on-success pattern.
-
+            # the exchange log at all. Each turn carries its own resolution
+            # (turns carry per-turn voice). #546: the entry is BUILT here but
+            # WRITTEN by the consumer when the turn starts playing, so a turn
+            # synthesised one ahead is not logged before the one still
+            # speaking.
             await audio_queue.put({
                 "index": idx, "turn": turn, "samples": samples, "sample_rate": sample_rate,
                 "success": bool(success), "metrics": metrics or {},
@@ -2653,8 +2654,9 @@ async def _ask_turns_pipeline(
 
             # VM-1901 §5.4: same blindness fix as the speak-only pipeline —
             # `_config` was discarded here too, so an ask-survey's turns never
-            # reached the exchange log either. Log immediately on success.
-
+            # reached the exchange log either. #546: built here, written in
+            # the SPEAK phase as the turn starts playing, so turn N+1 (synth
+            # one ahead, while turn N listens) logs after turn N's reply.
             await audio_queue.put({
                 "index": idx, "samples": samples, "sample_rate": sample_rate,
                 "success": bool(success), "metrics": metrics or {},
