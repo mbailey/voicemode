@@ -72,7 +72,7 @@ When used as an MCP server, add to your Claude or other MCP client configuration
   "mcpServers": {
     "voicemode": {
       "command": "uvx",
-      "args": ["--refresh", "voice-mode"],
+      "args": ["voice-mode"],
       "env": {
         "OPENAI_API_KEY": "your-key-here"
       }
