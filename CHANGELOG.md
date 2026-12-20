@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A conversation hold now blocks other sessions under `voicemode serve` (#521). All clients
+- A conversation hold now blocks other sessions under `voicemode serve`, when each client passes its `session_id` (#521). All clients
   share one server process, and a hold by one session was treated as the next client's own,
   so a second client could take the floor between turns. Holds by a different session in the
   same process now block; the same session, or an unknown one, still reclaims its hold.
