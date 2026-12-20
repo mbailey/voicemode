@@ -848,6 +848,35 @@ def _play_samples_blocking(samples, sample_rate, stop_event: Optional[threading.
     player.wait()
 
 
+def _turn_tts_log_kwargs(turn: dict, config, *, tts_model, tts_provider, audio_format, metrics) -> dict:
+    """Keyword set for ``log_tts`` for one turn (built at synthesis, logged at play)."""
+    return dict(
+        text=turn["say"],
+        model=config.get('model') if config else tts_model,
+        voice=config.get('voice') if config else turn["voice"],
+        voice_requested=config.get('voice_requested') if config else turn["voice"],
+        voice_resolved=config.get('voice_resolved') if config else None,
+        voice_via=config.get('voice_via') if config else None,
+        provider=config.get('provider') if config else tts_provider,
+        provider_url=config.get('base_url') if config else None,
+        provider_type=config.get('provider_type') if config else None,
+        is_fallback=config.get('is_fallback', False) if config else False,
+        fallback_reason=config.get('fallback_reason') if config else None,
+        audio_format=audio_format,
+        generation_time=(metrics or {}).get('generation'),
+    )
+
+
+def _log_turn_tts(log_kwargs: Optional[dict], idx: int, label: str) -> None:
+    """Log a turn's tts entry the moment its audio starts (#546)."""
+    if log_kwargs is None:
+        return
+    try:
+        get_conversation_logger().log_tts(**log_kwargs)
+    except Exception as e:
+        logger.error(f"Failed to log {label} {idx} TTS to JSONL: {e}")
+
+
 async def _speak_turns_pipeline(
     turns,
     *,
@@ -905,29 +934,13 @@ async def _speak_turns_pipeline(
             # the exchange log at all. Log immediately on success, per turn,
             # with its own resolution (turns carry per-turn voice); mirrors
             # the single-message path's log-on-success pattern.
-            if success:
-                try:
-                    get_conversation_logger().log_tts(
-                        text=turn["say"],
-                        model=config.get('model') if config else tts_model,
-                        voice=config.get('voice') if config else turn["voice"],
-                        voice_requested=config.get('voice_requested') if config else turn["voice"],
-                        voice_resolved=config.get('voice_resolved') if config else None,
-                        voice_via=config.get('voice_via') if config else None,
-                        provider=config.get('provider') if config else tts_provider,
-                        provider_url=config.get('base_url') if config else None,
-                        provider_type=config.get('provider_type') if config else None,
-                        is_fallback=config.get('is_fallback', False) if config else False,
-                        fallback_reason=config.get('fallback_reason') if config else None,
-                        audio_format=audio_format,
-                        generation_time=(metrics or {}).get('generation'),
-                    )
-                except Exception as e:
-                    logger.error(f"Failed to log turn {idx} TTS to JSONL: {e}")
 
             await audio_queue.put({
                 "index": idx, "turn": turn, "samples": samples, "sample_rate": sample_rate,
                 "success": bool(success), "metrics": metrics or {},
+                **({"tts_log": _turn_tts_log_kwargs(
+                    turn, config, tts_model=tts_model, tts_provider=tts_provider,
+                    audio_format=audio_format, metrics=metrics)} if success else {}),
             })
         await audio_queue.put(SENTINEL)
 
@@ -949,6 +962,7 @@ async def _speak_turns_pipeline(
             if item.get("skipped"):
                 rec["skipped"] = True
             elif item["success"] and item.get("samples") is not None:
+                _log_turn_tts(item.get("tts_log"), idx, "turn")
                 play_start = time.perf_counter()
                 # Cancelling this await abandons the future, not the thread.
                 # Left running, the turn plays to the end after ESC, and on
@@ -2640,29 +2654,13 @@ async def _ask_turns_pipeline(
             # VM-1901 §5.4: same blindness fix as the speak-only pipeline —
             # `_config` was discarded here too, so an ask-survey's turns never
             # reached the exchange log either. Log immediately on success.
-            if success:
-                try:
-                    get_conversation_logger().log_tts(
-                        text=turn["say"],
-                        model=config.get('model') if config else tts_model,
-                        voice=config.get('voice') if config else turn["voice"],
-                        voice_requested=config.get('voice_requested') if config else turn["voice"],
-                        voice_resolved=config.get('voice_resolved') if config else None,
-                        voice_via=config.get('voice_via') if config else None,
-                        provider=config.get('provider') if config else tts_provider,
-                        provider_url=config.get('base_url') if config else None,
-                        provider_type=config.get('provider_type') if config else None,
-                        is_fallback=config.get('is_fallback', False) if config else False,
-                        fallback_reason=config.get('fallback_reason') if config else None,
-                        audio_format=audio_format,
-                        generation_time=(metrics or {}).get('generation'),
-                    )
-                except Exception as e:
-                    logger.error(f"Failed to log survey turn {idx} TTS to JSONL: {e}")
 
             await audio_queue.put({
                 "index": idx, "samples": samples, "sample_rate": sample_rate,
                 "success": bool(success), "metrics": metrics or {},
+                **({"tts_log": _turn_tts_log_kwargs(
+                    turn, config, tts_model=tts_model, tts_provider=tts_provider,
+                    audio_format=audio_format, metrics=metrics)} if success else {}),
             })
 
     producer_task = asyncio.create_task(producer())
@@ -2729,6 +2727,7 @@ async def _ask_turns_pipeline(
             # --- SPEAK phase ------------------------------------------------
             play_outcome = "played"
             if not item.get("skipped"):
+                _log_turn_tts(item.get("tts_log"), idx, "survey turn")
                 play_start = time.perf_counter()
                 play_outcome = await _play_samples_controllable(
                     item["samples"], item["sample_rate"], control_state,
