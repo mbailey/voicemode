@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   each call added another, until ~150 orphans livelocked `coreaudiod`. Each player is
   now killed after `VOICEMODE_SOUNDFONT_TIMEOUT` seconds (default 5), and a sound is
   skipped while `VOICEMODE_SOUNDFONT_MAX_PLAYERS` (default 3) are playing.
+- Two `converse` calls from one session that wait for the conch now each keep their
+  place in line (#594). Claude Code backgrounds a call that waits past 120 s, so an
+  agent can call again while the first still waits. The queue held one entry per
+  session, and the first call to get the floor took the other's place with it, so
+  that call timed out unspoken. Each waiting call now has its own entry.
 
 ### Added
 

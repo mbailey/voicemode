@@ -79,6 +79,11 @@ from voice_mode.file_lock import lock_exclusive, unlock
 # call time (not as a default-arg value) so the PID is never frozen at import.
 _SELF_PID = object()
 
+# Sentinel: deregister() with no ``waiter_id`` removes EVERY entry of the
+# session (the behaviour before #594). An explicit ``None`` removes only the
+# session-level entry; a string removes only that call's own entry.
+_ALL_WAITERS = object()
+
 
 def _get_grant_ttl() -> float:
     """Get the grant claim safety-net TTL (seconds) from config, with fallback.
@@ -132,6 +137,10 @@ class WaiterEntry:
     pid: Optional[int] = None
     requested_at: Optional[str] = None
     expires: Optional[str] = None
+    # #594: one blocking call's own token, so two calls from ONE session each
+    # keep their own place in line. ``None`` is the session-level waiter every
+    # caller registered before (CLI, the conch tool): one entry per session.
+    waiter_id: Optional[str] = None
 
     @classmethod
     def from_dict(cls, data: dict) -> "WaiterEntry":
@@ -150,6 +159,7 @@ class WaiterEntry:
             pid=data.get("pid"),
             requested_at=data.get("requested_at"),
             expires=data.get("expires"),
+            waiter_id=data.get("waiter_id"),
         )
 
     def to_dict(self) -> dict:
@@ -308,14 +318,16 @@ class ConchQueue:
     def _scan(cls, clean: bool = True) -> List[WaiterEntry]:
         """Read all waiter entries in order, optionally pruning stale/dup files.
 
-        Dedupes by ``session_id`` keeping the lowest seq (fairness: a session's
-        earliest place in line wins). When ``clean`` is True, dead/expired,
-        corrupt, and higher-seq duplicate files are unlinked.
+        Dedupes by ``(session_id, waiter_id)`` keeping the lowest seq
+        (fairness: a waiter's earliest place in line wins). Two calls from one
+        session with their own ``waiter_id`` are two waiters, not duplicates
+        (#594). When ``clean`` is True, dead/expired, corrupt, and higher-seq
+        duplicate files are unlinked.
         """
         qdir = cls._queue_dir()
         if not qdir.exists():
             return []
-        best = {}  # session_id -> (WaiterEntry, Path)
+        best = {}  # (session_id, waiter_id) -> (WaiterEntry, Path)
         for f in sorted(qdir.glob("*.json")):
             try:
                 data = json.loads(f.read_text())
@@ -328,7 +340,7 @@ class ConchQueue:
                     cls._unlink(f)
                 continue
             entry = WaiterEntry.from_dict(data)
-            sid = entry.session_id
+            sid = (entry.session_id, entry.waiter_id)
             cur = best.get(sid)
             if cur is None:
                 best[sid] = (entry, f)
@@ -345,11 +357,13 @@ class ConchQueue:
         return entries
 
     @classmethod
-    def _find(cls, session_id):
-        """Return ``(WaiterEntry, Path)`` for this session, or ``(None, None)``.
+    def _find(cls, session_id, waiter_id=None):
+        """Return ``(WaiterEntry, Path)`` for this waiter, or ``(None, None)``.
 
-        Matches on the JSON ``session_id`` (not the filename) and returns the
-        lowest-seq file if duplicates somehow exist.
+        Matches on the JSON ``session_id`` and ``waiter_id`` (not the
+        filename) and returns the lowest-seq file if duplicates somehow exist.
+        ``waiter_id=None`` matches only the session-level entry, never a
+        call's own entry (#594).
         """
         qdir = cls._queue_dir()
         if not qdir.exists():
@@ -360,7 +374,8 @@ class ConchQueue:
                 data = json.loads(f.read_text())
             except (json.JSONDecodeError, OSError, ValueError):
                 continue
-            if data.get("session_id") == session_id:
+            if (data.get("session_id") == session_id
+                    and data.get("waiter_id") == waiter_id):
                 entry = WaiterEntry.from_dict(data)
                 if match is None or entry.seq < match[0].seq:
                     match = (entry, f)
@@ -403,6 +418,7 @@ class ConchQueue:
         voice_via: Optional[str] = None,
         pid=_SELF_PID,
         expires=None,
+        waiter_id: Optional[str] = None,
     ) -> int:
         """Register (or refresh) a waiter; return its 1-based position in line.
 
@@ -422,6 +438,11 @@ class ConchQueue:
                 explicit int to register on behalf of another process.
             expires: heartbeat TTL for a remote waiter -- a ``datetime`` or
                 ISO-8601 string. Optional for local waiters.
+            waiter_id: one call's own token (#594). With it, the entry is
+                keyed on ``(session_id, waiter_id)``: a second blocking call
+                from the same session gets its own entry and seq instead of
+                sharing (and later losing) the first call's. ``None`` keeps
+                the one-entry-per-session behaviour.
 
         Returns:
             The waiter's 1-based position among current live waiters.
@@ -435,7 +456,7 @@ class ConchQueue:
         qdir = cls._queue_dir()
         qdir.mkdir(parents=True, exist_ok=True)
 
-        existing, existing_path = cls._find(session_id)
+        existing, existing_path = cls._find(session_id, waiter_id)
         if existing is not None:
             seq = existing.seq
             requested_at = existing.requested_at or datetime.now().isoformat()
@@ -456,18 +477,24 @@ class ConchQueue:
             "pid": pid,
             "requested_at": requested_at,
             "expires": expires,
+            "waiter_id": waiter_id,
         }
         cls._atomic_write_json(target, data)
 
         order = cls.list()
         for i, e in enumerate(order):
-            if e.session_id == session_id:
+            if e.session_id == session_id and e.waiter_id == waiter_id:
                 return i + 1
         return len(order)
 
     @classmethod
-    def deregister(cls, session_id: str) -> None:
+    def deregister(cls, session_id: str, waiter_id=_ALL_WAITERS) -> None:
         """Remove a waiter (atomic unlink). Safe to call twice / when absent.
+
+        ``waiter_id`` omitted: every entry of the session goes, as before.
+        A string: only that call's own entry goes, so the session's other
+        waiting call keeps its place (#594). ``None``: only the session-level
+        entry goes (what an acquire with no token of its own leaves behind).
 
         Also clears the grant if it currently names this session.
         """
@@ -478,7 +505,9 @@ class ConchQueue:
                     data = json.loads(f.read_text())
                 except (json.JSONDecodeError, OSError, ValueError):
                     continue
-                if data.get("session_id") == session_id:
+                if data.get("session_id") != session_id:
+                    continue
+                if waiter_id is _ALL_WAITERS or data.get("waiter_id") == waiter_id:
                     cls._unlink(f)
         cls._maybe_clear_grant_for(session_id)
 
