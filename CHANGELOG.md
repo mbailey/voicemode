@@ -44,6 +44,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `voicemode://docs/parameters` reference no longer lists the `transport`, `room_name` and `timeout` parameters, which `converse` has not taken since LiveKit was removed. (VM-2717)
 - The `whisper://models` resource, with no models installed, now points at `voicemode service install whisper` instead of the removed `install_whisper_cpp` tool. (VM-2717)
 
+## [9.2.2] - 2026-12-20
+
+### Fixed
+
+- A fresh install of the mlx-audio service no longer gives silent Kokoro
+  speech. torch 2.16.0 (17 Dec 2026) dropped `torch.jit.script`, which
+  Kokoro's text processing (misaki, through spaCy's curated-transformers)
+  needs, so every Kokoro request came back empty. The install now caps
+  `torch<2.16`. Installs made before 17 Dec were not affected; if yours is
+  newer and Kokoro is silent, run `voicemode service install mlx-audio --force`.
+
 ## [9.2.1] - 2026-12-01
 
 ### Fixed
