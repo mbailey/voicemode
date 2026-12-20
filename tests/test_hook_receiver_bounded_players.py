@@ -94,13 +94,27 @@ def wait_for(cond, seconds):
     return cond()
 
 
-def test_a_hung_player_is_killed_after_the_timeout(rig):
-    run, player_pids, _ = rig
+def watch_records(players_dir):
+    """A condition for wait_for that is true once the hook has recorded a
+    player; every pid it sees is kept in ``.seen``, in order. The hook writes
+    the record at fork, so a 1 s timeout never races the player's own start:
+    a fresh fake script took 1.6 s to start on ms1 (#632)."""
+    def cond():
+        names = [] if not players_dir.exists() else sorted(p.name for p in players_dir.iterdir())
+        cond.seen.extend(int(n) for n in names if int(n) not in cond.seen)
+        return bool(cond.seen)
+    cond.seen = []
+    return cond
+
+
+def test_a_hung_player_is_killed_after_the_timeout(rig, players_dir):
+    run, _, _ = rig
     result = run(VOICEMODE_SOUNDFONT_TIMEOUT="1")
     assert result.returncode == 0, result.stderr
     assert "timeout 1s" in result.stderr
-    assert wait_for(lambda: len(player_pids()) == 1, 5), "the fake player never started"
-    pid = player_pids()[0]
+    seen = watch_records(players_dir)
+    assert wait_for(seen, 5), "the hook never recorded a player"
+    pid = seen.seen[0]
     assert alive(pid)
     # Before the fix the player lived until killed by hand; now it dies at 1 s.
     assert wait_for(lambda: not alive(pid), 5), "the hung player outlived its timeout"
@@ -126,15 +140,16 @@ def test_no_new_player_once_max_are_running(rig):
     assert len(player_pids()) == 2, "a third player started past the cap"
 
 
-def test_a_finished_player_frees_its_slot(rig):
-    run, player_pids, _ = rig
+def test_a_finished_player_frees_its_slot(rig, players_dir):
+    run, _, _ = rig
     run(VOICEMODE_SOUNDFONT_TIMEOUT="1", VOICEMODE_SOUNDFONT_MAX_PLAYERS="1")
-    assert wait_for(lambda: len(player_pids()) == 1, 5)
-    first = player_pids()[0]
+    seen = watch_records(players_dir)
+    assert wait_for(seen, 5), "the hook never recorded a player"
+    first = seen.seen[0]
     assert wait_for(lambda: not alive(first), 5)
     again = run(VOICEMODE_SOUNDFONT_TIMEOUT="1", VOICEMODE_SOUNDFONT_MAX_PLAYERS="1")
     assert "players already running" not in again.stderr
-    assert wait_for(lambda: len(player_pids()) == 2, 5), "the slot was never freed"
+    assert wait_for(lambda: seen() and len(seen.seen) == 2, 5), "the slot was never freed"
 
 
 @pytest.mark.parametrize("bad", ["0", "-3", "abc", ""])
@@ -156,12 +171,14 @@ def players_dir(tmp_path):
 
 
 def test_a_timed_out_player_leaves_no_record(rig, players_dir):
-    run, player_pids, _ = rig
+    run, _, _ = rig
     run(VOICEMODE_SOUNDFONT_TIMEOUT="1")
-    assert wait_for(lambda: len(player_pids()) == 1, 5)
+    seen = watch_records(players_dir)
+    assert wait_for(seen, 5), "the hook never recorded a player"
     # The receiver runs under errexit: a killed player must not stop the
     # subshell before it clears its record (the Doctor's review).
     assert wait_for(lambda: records(players_dir) == [], 4), records(players_dir)
+    assert not alive(seen.seen[0]), "the watchdog must have killed the player"
 
 
 def test_a_failing_player_leaves_no_record(rig, players_dir, tmp_path):
