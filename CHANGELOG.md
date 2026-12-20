@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Cancelling a converse (Esc) now stops its audio at once instead of playing to the
+  end (#564). Playback no longer holds the server while it writes to the device, and
+  a cancelled wait on the buffered player stops the player.
 - Soundfont players can no longer pile up and stall audio on macOS (#632). In a busy
   agent session every tool call plays a sound; when audio was slow, `afplay` hung and
   each call added another, until ~150 orphans livelocked `coreaudiod`. Each player is

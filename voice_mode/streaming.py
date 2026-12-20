@@ -42,6 +42,35 @@ from .utils import get_event_logger, update_latest_symlinks
 CONTROL_POLL_INTERVAL = 0.05
 
 
+# #564: how often a write waits for room on the output stream. A blocking
+# ``stream.write`` holds the event loop until the device drains, so a cancel
+# could not land until the audio ended; polling ``write_available`` yields.
+_WRITE_POLL_SECONDS = 0.01
+
+
+async def _write_without_blocking(stream, samples) -> None:
+    """Write ``samples`` to ``stream`` without holding the event loop (#564).
+
+    Writes only as many frames as ``stream.write_available`` reports and
+    sleeps between tries, so a cancellation lands at once. A stream with no
+    int ``write_available`` (a test fake, or a backend without it) gets one
+    plain ``stream.write(samples)``, as before.
+    """
+    n = getattr(stream, "write_available", None)
+    if not isinstance(n, int):
+        stream.write(samples)
+        return
+    while len(samples) > 0:
+        if n <= 0:
+            await asyncio.sleep(_WRITE_POLL_SECONDS)
+        else:
+            stream.write(samples[:n])
+            samples = samples[n:]
+            if len(samples) == 0:
+                break
+        n = stream.write_available
+
+
 async def _poll_control_channel() -> bool:
     """Honour the process-wide control channel between audio chunks (VM-1676/VM-1685).
 
@@ -240,7 +269,7 @@ async def play_cached_utterance(record, control_state=None) -> str:
 
             chunk = pcm[offset:offset + chunk_bytes]
             audio_array = np.frombuffer(chunk, dtype=np.int16)
-            stream.write(audio_array)
+            await _write_without_blocking(stream, audio_array)
 
         # Played to the end -- drain naturally.
         stream.stop()
@@ -292,7 +321,7 @@ async def _hold_and_play_remainder(stream, remainder_chunks, control_state) -> s
             )
             logger.info("paused-utterance remainder interrupted (%s)", reason)
             return reason
-        stream.write(np.frombuffer(chunk, dtype=np.int16))
+        await _write_without_blocking(stream, np.frombuffer(chunk, dtype=np.int16))
     return REPLAY_COMPLETED
 
 
@@ -464,7 +493,7 @@ async def stream_pcm_audio(
                 # Play the chunk immediately, unless an interrupt suppressed playback.
                 if playing:
                     audio_array = np.frombuffer(chunk, dtype=np.int16)
-                    stream.write(audio_array)
+                    await _write_without_blocking(stream, audio_array)
                     metrics.chunks_played = chunk_count + 1
                 else:
                     # Suppressed by a pause: keep the un-played chunk to replay
@@ -759,7 +788,7 @@ async def stream_cartesia_pcm(
             audio_buffer.write(chunk)
             if playing:
                 audio_array = np.frombuffer(chunk, dtype=np.int16)
-                stream.write(audio_array)
+                await _write_without_blocking(stream, audio_array)
             else:
                 remainder_chunks.append(chunk)
 
@@ -1117,7 +1146,7 @@ async def stream_with_buffering(
                             logger.info(f"Buffered streaming started - TTFA: {metrics.ttfa:.3f}s")
 
                             # Play audio
-                            stream.write(samples)
+                            await _write_without_blocking(stream, samples)
                             metrics.chunks_played += len(samples) // 1024
                             pcm_parts.append(_float_samples_to_pcm16(samples))
 
