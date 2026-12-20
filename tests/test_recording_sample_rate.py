@@ -70,12 +70,17 @@ class _FakeMic:
                     callback=None, blocksize=0, **kwargs):
         mic = self
 
+        # Both ways converse may hold a stream: as a context manager, or by
+        # start() and a close (abort, then close, as stream_close does, #622).
         class _Stream:
-            def __enter__(self):
+            def start(self):
                 mic.opened_at.append(samplerate)
                 self._stop = threading.Event()
                 self._thread = threading.Thread(target=self._run, daemon=True)
                 self._thread.start()
+
+            def __enter__(self):
+                self.start()
                 return self
 
             def _run(self):
@@ -86,9 +91,14 @@ class _FakeMic:
                     callback(block.reshape(-1, 1), blocksize, None, None)
                     start += blocksize
 
-            def __exit__(self, *exc):
+            def close(self):
                 self._stop.set()
                 self._thread.join(timeout=5)
+
+            stop = abort = close
+
+            def __exit__(self, *exc):
+                self.close()
                 return False
 
         return _Stream()
