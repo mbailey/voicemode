@@ -81,6 +81,12 @@ When used as an MCP server, add to your Claude or other MCP client configuration
 }
 ```
 
+To update VoiceMode later, run this once, not on every launch:
+
+```bash
+uvx --refresh --from voice-mode voicemode --version
+```
+
 ## Configuration Reference
 
 ### API Keys and Authentication
