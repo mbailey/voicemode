@@ -18,6 +18,8 @@ set -o nounset -o pipefail -o errexit
 #     (managed by: voicemode soundfonts on/off)
 #   VOICEMODE_SOUNDFONTS_ENABLED - Sound fonts enabled by default, set to 'false' to disable
 #   VOICEMODE_HOOK_DEBUG - Set to '1' for debug output
+#   VOICEMODE_SOUNDFONT_TIMEOUT - Seconds before a player is killed (default 5)
+#   VOICEMODE_SOUNDFONT_MAX_PLAYERS - Skip the sound when this many play (default 3)
 #
 # Sound file lookup order:
 #   1. ~/.voicemode/soundfonts/current/{event}/{tool}/subagent/{subagent}.{mp3,wav}
@@ -44,6 +46,8 @@ Options:
 Environment:
     VOICEMODE_SOUNDFONTS_ENABLED   Sound fonts enabled by default, set to 'false' to disable
     VOICEMODE_HOOK_DEBUG           Set to '1' for debug output
+    VOICEMODE_SOUNDFONT_TIMEOUT    Seconds before a player is killed (default 5)
+    VOICEMODE_SOUNDFONT_MAX_PLAYERS  Skip the sound when this many play (default 3)
 
 When called by Claude Code, JSON is read from stdin.
 EOF
@@ -479,24 +483,69 @@ mkdir -p "$(dirname "$LOG_FILE")"
 timestamp=$(date "+%Y-%m-%d %H:%M:%S")
 echo "$timestamp $EVENT $TOOL_NAME -> $SOUND_FILE" >>"$LOG_FILE"
 
-# Play sound asynchronously (fire and forget)
-# Redirect both stdout and stderr to /dev/null to prevent any output
+# Play sound asynchronously, bounded (issue #632).
+# A busy agent fires PreToolUse/PostToolUse many times a second. If Core Audio
+# is slow, players hang and pile up: ~150 stuck afplay processes livelocked
+# coreaudiod. So every player gets a hard timeout, and when MAX players are
+# already running the sound is skipped, never queued.
+SOUND_TIMEOUT="${VOICEMODE_SOUNDFONT_TIMEOUT:-5}"
+MAX_PLAYERS="${VOICEMODE_SOUNDFONT_MAX_PLAYERS:-3}"
+[[ "$SOUND_TIMEOUT" =~ ^[0-9]+$ && "$SOUND_TIMEOUT" -gt 0 ]] || SOUND_TIMEOUT=5
+[[ "$MAX_PLAYERS" =~ ^[0-9]+$ && "$MAX_PLAYERS" -gt 0 ]] || MAX_PLAYERS=3
+PLAYERS_DIR="$HOME/.voicemode/run/soundfont-players"
+mkdir -p "$PLAYERS_DIR" 2>/dev/null || true
+
+# Count live players; drop the record of any that has ended, or that is
+# older than its timeout (its watchdog has killed it, so a reused pid must
+# not hold a slot; the folder outlives a reboot).
+live_players=0
+now_epoch=$(date +%s)
+for rec in "$PLAYERS_DIR"/*; do
+  [[ -e "$rec" ]] || continue
+  started=$(cat "$rec" 2>/dev/null || true)
+  [[ "$started" =~ ^[0-9]+$ ]] || started=0
+  if kill -0 "$(basename "$rec")" 2>/dev/null && ((now_epoch - started <= SOUND_TIMEOUT + 2)); then
+    live_players=$((live_players + 1))
+  else
+    rm -f "$rec"
+  fi
+done
+if [[ $live_players -ge $MAX_PLAYERS ]]; then
+  debug "Skipping sound: $live_players players already running (max $MAX_PLAYERS)"
+  echo "$timestamp $EVENT $TOOL_NAME skipped: $live_players players running" >>"$LOG_FILE"
+  exit 0
+fi
+
+# play_bounded CMD...: run the player in the background, recorded in
+# PLAYERS_DIR while it lives, and killed after SOUND_TIMEOUT seconds.
+play_bounded() {
+  (
+    # The receiver runs under errexit; here a killed or failed player must
+    # not stop the subshell before it cancels the watchdog and clears the
+    # record (the Doctor's review of #632).
+    set +o errexit
+    "$@" >/dev/null 2>&1 &
+    player=$!
+    date +%s >"$PLAYERS_DIR/$player"
+    ( sleep "$SOUND_TIMEOUT"; kill -KILL "$player" 2>/dev/null ) >/dev/null 2>&1 &
+    watchdog=$!
+    wait "$player" 2>/dev/null
+    kill "$watchdog" 2>/dev/null
+    rm -f "$PLAYERS_DIR/$player"
+  ) >/dev/null 2>&1 </dev/null &
+  disown 2>/dev/null || true
+}
+
 # Prefer native players (afplay on macOS, paplay on Linux) for better concurrent playback
 if command -v afplay &>/dev/null; then
-  # macOS native - handles concurrent playback through Core Audio
-  afplay "$SOUND_FILE" >/dev/null 2>&1 &
-  disown 2>/dev/null || true
-  debug "Sound playback started (afplay)"
+  play_bounded afplay "$SOUND_FILE"
+  debug "Sound playback started (afplay, timeout ${SOUND_TIMEOUT}s)"
 elif command -v paplay &>/dev/null; then
-  # Linux PulseAudio - handles concurrent playback natively
-  paplay "$SOUND_FILE" >/dev/null 2>&1 &
-  disown 2>/dev/null || true
-  debug "Sound playback started (paplay)"
+  play_bounded paplay "$SOUND_FILE"
+  debug "Sound playback started (paplay, timeout ${SOUND_TIMEOUT}s)"
 elif command -v ffplay &>/dev/null; then
-  # ffmpeg fallback - may have issues with concurrent playback
-  ffplay -nodisp -autoexit -loglevel quiet "$SOUND_FILE" >/dev/null 2>&1 &
-  disown 2>/dev/null || true
-  debug "Sound playback started (ffplay)"
+  play_bounded ffplay -nodisp -autoexit -loglevel quiet "$SOUND_FILE"
+  debug "Sound playback started (ffplay, timeout ${SOUND_TIMEOUT}s)"
 else
   debug "No audio player found (tried: afplay, paplay, ffplay)"
 fi

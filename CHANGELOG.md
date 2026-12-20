@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Soundfont players can no longer pile up and stall audio on macOS (#632). In a busy
+  agent session every tool call plays a sound; when audio was slow, `afplay` hung and
+  each call added another, until ~150 orphans livelocked `coreaudiod`. Each player is
+  now killed after `VOICEMODE_SOUNDFONT_TIMEOUT` seconds (default 5), and a sound is
+  skipped while `VOICEMODE_SOUNDFONT_MAX_PLAYERS` (default 3) are playing.
+
 ### Added
 
 - `VOICEMODE_CONFIG_WALK_STOP` names a directory where the search for a project

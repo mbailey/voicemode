@@ -119,8 +119,17 @@ in the configuration guide.
 |----------|-------------|---------|---------|
 | `VOICEMODE_SOUNDFONTS_ENABLED` | Enable/disable soundfont playback | `true` | `false` |
 | `VOICEMODE_HOOK_DEBUG` | Enable debug output from hook receiver | unset | `1` |
+| `VOICEMODE_SOUNDFONT_TIMEOUT` | Seconds before a soundfont player is killed | `5` | `3` |
+| `VOICEMODE_SOUNDFONT_MAX_PLAYERS` | Skip a sound while this many are playing | `3` | `1` |
 
 `VOICEMODE_SOUNDFONTS_ENABLED` can be set in `~/.voicemode/voicemode.env` or the shell environment. The sentinel file (`~/.voicemode/soundfonts-disabled`, managed by `voicemode soundfonts on/off`) takes priority when present.
+
+Every soundfont player is killed after `VOICEMODE_SOUNDFONT_TIMEOUT` seconds, and a
+sound is skipped, not queued, while `VOICEMODE_SOUNDFONT_MAX_PLAYERS` are already
+playing. A busy agent session fires a hook on every tool call; without these bounds,
+players that hung on a slow audio system piled up until Core Audio stalled (#632).
+To turn soundfonts off entirely, set `VOICEMODE_SOUNDFONTS_ENABLED=false` or run
+`voicemode soundfonts off`.
 
 See the [Soundfonts Guide](../guides/soundfonts.md) for details.
 
