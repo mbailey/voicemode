@@ -748,6 +748,7 @@ TIME_IN_RESPONSE = os.getenv("VOICEMODE_TIME_IN_RESPONSE", "false").lower() in (
 
 # Local provider preference configuration
 PREFER_LOCAL = os.getenv("VOICEMODE_PREFER_LOCAL", "true").lower() in ("true", "1", "yes", "on")
+OPENAI_NOTICE_ENABLED = os.getenv("VOICEMODE_OPENAI_NOTICE", "true").lower() in ("true", "1", "yes", "on")
 
 # Always try local providers (don't mark them as permanently unavailable)
 ALWAYS_TRY_LOCAL = os.getenv("VOICEMODE_ALWAYS_TRY_LOCAL", "true").lower() in ("true", "1", "yes", "on")

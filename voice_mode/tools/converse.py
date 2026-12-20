@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Optional, Literal, Tuple, Dict, Union, Any, Annotated
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, date
 
 import numpy as np
 import psutil
@@ -87,6 +87,7 @@ from voice_mode.config import (
     AUTO_FOCUS_PANE
 )
 import voice_mode.config
+import voice_mode.openai_notice as _openai_notice
 from voice_mode.provider_discovery import provider_registry
 from voice_mode.url_match import is_openai_url
 from voice_mode.core import (
@@ -3778,7 +3779,27 @@ async def _converse_core(
                             speed=speed,
                             ref_text=resolved_ref_text
                         )
-                
+                        # #631: once-a-day spoken notice of OpenAI's TTS shutdown
+                        try:
+                            if (
+                                tts_success
+                                and voice_mode.config.OPENAI_NOTICE_ENABLED
+                                and _openai_notice.notice_due(
+                                    tts_config, date.today(), _openai_notice.notice_state_path()
+                                )
+                            ):
+                                _openai_notice.mark_noticed(date.today(), _openai_notice.notice_state_path())
+                                await text_to_speech_with_failover(
+                                    message=_openai_notice.NOTICE_TEXT,
+                                    voice=voice,
+                                    model=tts_model,
+                                    audio_format=audio_format,
+                                    initial_provider=tts_provider,
+                                    speed=speed,
+                                )
+                        except Exception as notice_err:
+                            logger.warning(f"OpenAI notice failed: {notice_err}")
+
                 # VM-2045: this is the actual "did this call use the floor"
                 # signal, threaded into conch.release(spoke=...) in the
                 # `finally` block below (root cause: it previously wasn't
