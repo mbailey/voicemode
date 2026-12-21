@@ -70,15 +70,23 @@ async def _wait_for_player_with_control(player: NonBlockingAudioPlayer) -> bool:
     from .control_channel import get_control_state
 
     control_state = get_control_state()
-    while not player.playback_complete.is_set():
-        # VM-1739: skip_forward aborts the buffered player exactly like stop;
-        # converse consumes the skip_forward edge and advances to record.
-        snap = control_state.snapshot()
-        if snap.is_stopped or snap.is_skip_forward:
-            logger.info("Buffered TTS playback stopped via control channel")
+    try:
+        while not player.playback_complete.is_set():
+            # VM-1739: skip_forward aborts the buffered player exactly like stop;
+            # converse consumes the skip_forward edge and advances to record.
+            snap = control_state.snapshot()
+            if snap.is_stopped or snap.is_skip_forward:
+                logger.info("Buffered TTS playback stopped via control channel")
+                player.stop()
+                return True
+            await asyncio.sleep(_CONTROL_POLL_INTERVAL)
+    except asyncio.CancelledError:
+        # #564: a cancelled converse must not leave its audio playing.
+        try:
             player.stop()
-            return True
-        await asyncio.sleep(_CONTROL_POLL_INTERVAL)
+        except Exception:
+            logger.debug("player.stop() failed during cancellation", exc_info=True)
+        raise
     # Natural completion -- finalize stream teardown and re-raise any error.
     player.wait()
     return False
