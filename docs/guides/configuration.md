@@ -72,13 +72,19 @@ When used as an MCP server, add to your Claude or other MCP client configuration
   "mcpServers": {
     "voicemode": {
       "command": "uvx",
-      "args": ["--refresh", "voice-mode"],
+      "args": ["voice-mode"],
       "env": {
         "OPENAI_API_KEY": "your-key-here"
       }
     }
   }
 }
+```
+
+To update VoiceMode later, run this once, not on every launch:
+
+```bash
+uvx --refresh --from voice-mode voicemode --version
 ```
 
 ## Configuration Reference

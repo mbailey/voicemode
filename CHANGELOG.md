@@ -27,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   so a second client could take the floor between turns. Holds by a different session in the
   same process now block; the same session, or an unknown one, still reclaims its hold.
 - `/voicemode:converse` with no message now opens with a few words instead of a three- or four-sentence greeting (#628).
+- The recommended `claude mcp add` line no longer passes `--refresh` to `uvx` (#584).
+  A user-scope MCP server starts with every Claude Code session, and the reporter
+  measured each `--refresh` start unpacking a fresh ~260 MB copy into uv's cache, never
+  removed, until it reached 65 GB (we could not reproduce the growth on uv 0.13.4). The
+  README and the configuration guide now give a separate command to update. If you added
+  the server with `--refresh`, remove it and add it again to drop the flag.
 - Soundfont players can no longer pile up and stall audio on macOS (#632). In a busy
   agent session every tool call plays a sound; when audio was slow, `afplay` hung and
   each call added another, until ~150 orphans livelocked `coreaudiod`. Each player is
