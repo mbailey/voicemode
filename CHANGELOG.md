@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   share one server process, and a hold by one session was treated as the next client's own,
   so a second client could take the floor between turns. Holds by a different session in the
   same process now block; the same session, or an unknown one, still reclaims its hold.
+- `/voicemode:converse` with no message now opens with a few words instead of a three- or four-sentence greeting (#628).
 - Soundfont players can no longer pile up and stall audio on macOS (#632). In a busy
   agent session every tool call plays a sound; when audio was slow, `afplay` hung and
   each call added another, until ~150 orphans livelocked `coreaudiod`. Each player is

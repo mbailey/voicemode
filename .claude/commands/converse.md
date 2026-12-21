@@ -12,14 +12,14 @@ Start an ongoing voice conversation with the user using the `voicemode:converse`
 Call the `voicemode:converse` MCP tool. Argument handling:
 
 - `$1` — optional voice name (e.g. `af_river`, `samantha`, `nova`). If non-empty, pass it as the `voice` parameter to the tool. If empty, omit `voice` so the tool uses its default.
-- `$2` — optional initial message. If non-empty, use it as the message to speak. If empty, let the tool / Claude choose an appropriate opener.
+- `$2` — optional initial message. If non-empty, use it as the message to speak. If empty, open with ONE short line of a few words (for example "Listening." or "Go ahead."): no greeting speech, no recap, no list of what you can do. The user started this call to talk, so get out of the way.
 
 All other parameters have sensible defaults.
 
 ### Examples
 
-- `/voicemode:converse` — no args, default voice, Claude chooses opener
-- `/voicemode:converse af_river` — use voice `af_river`, Claude chooses opener
+- `/voicemode:converse` — no args, default voice, a few-word opener
+- `/voicemode:converse af_river` — use voice `af_river`, a few-word opener
 - `/voicemode:converse af_river "let's plan the day"` — use voice `af_river`, open with the given message
 
 If `$1` is provided but doesn't look like a known voice name (e.g. it contains spaces or punctuation that voices don't have), assume the user meant it as a message and pass it as the message instead — don't fail silently on a typo.
