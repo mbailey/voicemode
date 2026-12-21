@@ -46,6 +46,7 @@ from voice_mode.conversation_logger import get_conversation_logger
 # instance of the new class fails `isinstance` against the old one -- the
 # `except VoiceResolutionError` below would silently stop catching anything.
 # The lazy, per-call import always resolves the CURRENT class.
+from voice_mode.stream_close import close_stream_bounded
 from voice_mode.config import (
     audio_operation_lock,
     BASE_DIR,
@@ -1558,11 +1559,13 @@ def record_audio_with_silence_detection(max_duration: float, disable_silence_det
         
         try:
             # Create continuous input stream
-            with sd.InputStream(samplerate=SAMPLE_RATE,
-                               channels=CHANNELS,
-                               dtype=np.int16,
-                               callback=audio_callback,
-                               blocksize=chunk_samples):
+            stream = sd.InputStream(samplerate=SAMPLE_RATE,
+                                    channels=CHANNELS,
+                                    dtype=np.int16,
+                                    callback=audio_callback,
+                                    blocksize=chunk_samples)
+            stream.start()
+            try:
                 
                 logger.debug("Started continuous audio stream")
 
@@ -1703,7 +1706,9 @@ def record_audio_with_silence_detection(max_duration: float, disable_silence_det
                     except Exception as e:
                         logger.error(f"Error processing audio chunk: {e}")
                         break
-            
+            finally:
+                close_stream_bounded(stream)
+
             # Concatenate all chunks
             if chunks:
                 full_recording = np.concatenate(chunks)
