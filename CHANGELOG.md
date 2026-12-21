@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which the sounddevice wheel bundles, can deadlock while stopping an input stream
   (PortAudio #1174, fixed in 19.8). The recording stream now closes with `abort()` on
   its own thread, and converse waits at most 2 s for it.
+- Turn `tts` entries in the conversation log are now written when each turn starts speaking, not when it is synthesised, so `turns` and ask surveys log in question-answer order (#546).
 - Soundfont players can no longer pile up and stall audio on macOS (#632). In a busy
   agent session every tool call plays a sound; when audio was slow, `afplay` hung and
   each call added another, until ~150 orphans livelocked `coreaudiod`. Each player is
