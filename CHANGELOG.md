@@ -36,6 +36,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cancelling a converse (Esc) now stops its audio at once instead of playing to the
   end (#564). Playback no longer holds the server while it writes to the device, and
   a cancelled wait on the buffered player stops the player.
+- A microphone with no 24 kHz mode, such as a Blue Yeti (44.1 or 48 kHz), can be heard
+  once you set `VOICEMODE_RECORDING_SAMPLE_RATE` to a rate it supports, such as `48000`
+  (#491). VoiceMode records at 24 kHz, its playback rate, and on such a mic that gave
+  silence: the listen ran to its limit and the transcript came back blank. Playback
+  stays at 24 kHz, and with the variable unset, so does recording. Built on
+  @GrowDev1's PR #503.
 - Soundfont players can no longer pile up and stall audio on macOS (#632). In a busy
   agent session every tool call plays a sound; when audio was slow, `afplay` hung and
   each call added another, until ~150 orphans livelocked `coreaudiod`. Each player is
