@@ -14,6 +14,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   spoken by one of them, VoiceMode says so and points to local Kokoro
   (`voicemode service install kokoro`). Never heard on Kokoro or any local voice.
   `VOICEMODE_OPENAI_NOTICE=false` turns it off.
+- `VOICEMODE_CONFIG_WALK_STOP` names a directory where the search for a project
+  `voicemode.env` stops: VoiceMode looks there last and never climbs above it. The
+  test suite sets it to the checkout and gives itself a HOME of its own, so running
+  the tests no longer reads your own `~/.voicemode/voicemode.env`.
+- `voicemode uninstall` removes VoiceMode from your home directory on macOS and Linux.
+  It prints the full plan before it changes anything: `--dry-run` shows it and stops,
+  and a real run asks first (or takes `--yes`). It stops and removes VoiceMode's
+  services, removes its Claude Code hooks and MCP registration, and removes the
+  `voice-mode` package last. It backs up your config and keeps your models and data
+  unless you add `--remove-models` or `--remove-all-data`. Voice clones are never
+  removed. Anything it can't safely remove, like the Claude Code plugin or shared
+  caches, it lists with the command to run. The new
+  [uninstall page](docs/reference/uninstall.md) lists everything VoiceMode installs.
+  Thanks @joshmedeski for asking (#497, VM-2625).
+- Numbered sound variants now work at the event level too: numbered files directly in
+  `PreToolUse/` or `PostToolUse/` give every tool random variants, with no folder per
+  tool. Thanks @oleprota (#627).
+
+### Changed
+
+- Tools that remove services or write the global config are opt-in by name: `whisper_uninstall`, `kokoro_uninstall`, `whisper_model_install`, and `update_config` and `config_reload` (with `list_config_keys` and `show_config_files`) via `configuration_management`. `VOICEMODE_TOOLS_DISABLED` no longer loads them; to use one, name it in `VOICEMODE_TOOLS_ENABLED`, e.g. `VOICEMODE_TOOLS_ENABLED=converse,service,configuration_management`. (VM-2725)
+- Dependency updates: openai 2.44.0 to 3.66.0, twine 6.2.0 to 7.0.0, webrtcvad-wheels 2.0.14 to 2.0.14.post1, pymdown-extensions 11.0.1 to 12.3, pyyaml 6.0.3 to 6.0.4 (also in the installer), uv 0.13.8 to 0.13.14, certifi 2026.10.23 to 2026.11.20, httpx 0.28.1 to 0.29.0, mkdocs-git-revision-date-localized-plugin 1.7.0 to 1.8.0, opentelemetry-api 1.45.2 to 1.46.1, pytest-xdist 3.8.0 to 3.9.0, and pytest-github-actions-annotate-failures 0.4.2 to 0.4.3 (#604, #605, #606, #607, #613, #614, #626, VM-2765)
+
+### Removed
+
+- Removed the unused `whisper_install` and `kokoro_install` MCP tools; install with the CLI (`voicemode service install whisper`, `voicemode service install kokoro`). (VM-2689)
+- The Session Kit parts that VoiceMode carried but never used: the mouth (`voice_mode.mouth`), the ears' capture (`voice_mode.listen`) and waiter (`voice_mode.heard_wait`), with their tests and `VOICEMODE_MOUTH_*`, `VOICEMODE_LISTEN_*` and `VOICEMODE_SILERO_MODEL` settings. Nothing in VoiceMode imported them; they live in Session Kit. Also removed: `heard.saying()`/`heard.said()`, which only the mouth called. The heard log stays: `converse` still writes its turns there, and `voicemode exchanges tail --heard` and `voicemode claude hooks add heard` still read it, including the `saying`/`said` lines Session Kit writes. (VM-2705)
 
 ### Fixed
 
@@ -52,44 +79,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   agent can call again while the first still waits. The queue held one entry per
   session, and the first call to get the floor took the other's place with it, so
   that call timed out unspoken. Each waiting call now has its own entry.
-
-### Added
-
-- `VOICEMODE_CONFIG_WALK_STOP` names a directory where the search for a project
-  `voicemode.env` stops: VoiceMode looks there last and never climbs above it. The
-  test suite sets it to the checkout and gives itself a HOME of its own, so running
-  the tests no longer reads your own `~/.voicemode/voicemode.env`.
-- `voicemode uninstall` removes VoiceMode from your home directory on macOS and Linux.
-  It prints the full plan before it changes anything: `--dry-run` shows it and stops,
-  and a real run asks first (or takes `--yes`). It stops and removes VoiceMode's
-  services, removes its Claude Code hooks and MCP registration, and removes the
-  `voice-mode` package last. It backs up your config and keeps your models and data
-  unless you add `--remove-models` or `--remove-all-data`. Voice clones are never
-  removed. Anything it can't safely remove, like the Claude Code plugin or shared
-  caches, it lists with the command to run. The new
-  [uninstall page](docs/reference/uninstall.md) lists everything VoiceMode installs.
-  Thanks @joshmedeski for asking (#497, VM-2625).
-
-### Changed
-
-- Tools that remove services or write the global config are opt-in by name: `whisper_uninstall`, `kokoro_uninstall`, `whisper_model_install`, and `update_config` and `config_reload` (with `list_config_keys` and `show_config_files`) via `configuration_management`. `VOICEMODE_TOOLS_DISABLED` no longer loads them; to use one, name it in `VOICEMODE_TOOLS_ENABLED`, e.g. `VOICEMODE_TOOLS_ENABLED=converse,service,configuration_management`. (VM-2725)
-- Dependency updates: openai 2.44.0 to 3.57.0, twine 6.2.0 to 7.0.0, webrtcvad-wheels 2.0.14 to 2.0.14.post1, pymdown-extensions 11.0.1 to 12.3, pyyaml 6.0.3 to 6.0.4 (also in the installer), uv 0.13.8 to 0.13.10, certifi 2026.10.23 to 2026.11.20, httpx 0.28.1 to 0.29.0, and mkdocs-git-revision-date-localized-plugin 1.7.0 to 1.7.2 (#604, #605, #606, #607, #613, #614, VM-2765)
-
-### Fixed
-
-- `voice_statistics_export` no longer hangs the server. Exporting the session statistics waited on a lock it already held, so the call never returned.
+- `voice_statistics_export` no longer hangs the server. Exporting the session statistics waited on a lock it already held, so the call never returned. Thanks @Mohith-Kumar28 (#617).
 - Tool selection now loads exactly the tools configured: naming one `whisper_*` tool in `VOICEMODE_TOOLS_ENABLED` no longer loads the other whisper tools as well. (VM-2725)
-
-### Removed
-
-- Removed the unused `whisper_install` and `kokoro_install` MCP tools; install with the CLI (`voicemode service install whisper`, `voicemode service install kokoro`). (VM-2689)
-- The Session Kit parts that VoiceMode carried but never used: the mouth (`voice_mode.mouth`), the ears' capture (`voice_mode.listen`) and waiter (`voice_mode.heard_wait`), with their tests and `VOICEMODE_MOUTH_*`, `VOICEMODE_LISTEN_*` and `VOICEMODE_SILERO_MODEL` settings. Nothing in VoiceMode imported them; they live in Session Kit. Also removed: `heard.saying()`/`heard.said()`, which only the mouth called. The heard log stays: `converse` still writes its turns there, and `voicemode exchanges tail --heard` and `voicemode claude hooks add heard` still read it, including the `saying`/`said` lines Session Kit writes. (VM-2705)
-
-### Fixed
-
 - The pronunciation guide taught `$1` for capture groups, which is spoken literally ("16GB" became "$1 gigabytes"); it now teaches `\1` / `\g<1>`, and says that a `#` cannot appear inside a rule's pattern or replacement. (VM-2717)
 - The `voicemode://docs/parameters` reference no longer lists the `transport`, `room_name` and `timeout` parameters, which `converse` has not taken since LiveKit was removed. (VM-2717)
 - The `whisper://models` resource, with no models installed, now points at `voicemode service install whisper` instead of the removed `install_whisper_cpp` tool. (VM-2717)
+- The conversation log now records the VAD level a `converse` call used, not the
+  configured default (#591). Thanks @Lng999 (#608).
+- A skip-back pressed during a speak-only `converse` now replays the line; it used to
+  cut the line off and drop the press (#570). Thanks @Lng999 (#609).
+- A pronunciation rule whose replacement is several words without quotes now keeps
+  every word; it kept only the first. Thanks @imeerkhurram (#615).
+- The conch is no longer cleared while its holder still holds the lock (#597). An
+  answer that ran past the stale window let a second agent take the floor as well.
+  Thanks @devsoniclk (#630).
 
 ## [9.2.2] - 2026-12-20
 
