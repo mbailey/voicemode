@@ -93,7 +93,7 @@ class ConversationStatistics:
     """Thread-safe conversation statistics tracker."""
     
     def __init__(self):
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._metrics: List[ConversationMetric] = []
         self._session_start = time.time()
         self._max_metrics = 1000  # Keep last 1000 interactions
