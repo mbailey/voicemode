@@ -197,6 +197,10 @@ class Conch:
         self.hold_timeout = hold_timeout
         self.voice_requested = voice_requested
         self.voice_via = voice_via
+        # #594: the queue entry this call registered under, when it has its
+        # own (converse's wait). None: the session-level entry. On acquire
+        # only this entry leaves the queue, never another call's.
+        self.queue_waiter_id = None
         self._acquired = False
         self._fd = None  # File descriptor for flock
         self._acquire_time = None  # Track when acquired
@@ -676,7 +680,7 @@ class Conch:
         except ImportError:
             return
         try:
-            ConchQueue.deregister(self.session_id)
+            ConchQueue.deregister(self.session_id, waiter_id=self.queue_waiter_id)
         except Exception:
             pass
 

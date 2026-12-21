@@ -7,6 +7,7 @@ import os
 import threading
 import time
 import traceback
+import uuid
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Optional, Literal, Tuple, Dict, Union, Any, Annotated
@@ -3509,6 +3510,7 @@ async def _converse_core(
     # path from that loop -- including cancellation, which previously skipped
     # cleanup entirely (see the `finally` block for the full explanation).
     queue_session_id = None
+    queue_waiter_id = None  # #594: this call's own place in the queue
     wait_mode_registered = False
 
     try:
@@ -3553,9 +3555,16 @@ async def _converse_core(
                 if conch.session_id is None:
                     conch.session_id = f"converse-{os.getpid()}"
                 queue_session_id = conch.session_id
+                # #594: one entry per CALL, not per session. Claude Code
+                # backgrounds a converse past 120 s and the agent may call
+                # again from the same session; sharing one entry let the
+                # first call to acquire deregister the other's place.
+                queue_waiter_id = uuid.uuid4().hex
+                conch.queue_waiter_id = queue_waiter_id
                 try:
                     position = ConchQueue.register(
                         queue_session_id,
+                        waiter_id=queue_waiter_id,
                         agent=resolved_agent_name,
                         project_path=resolved_project_path,
                         voice=resolved_voice,
@@ -3603,7 +3612,7 @@ async def _converse_core(
                     # Timed out — deregister cleanly so we leave no wedged entry
                     # in the queue (a stale head would block promotion of others).
                     try:
-                        ConchQueue.deregister(queue_session_id)
+                        ConchQueue.deregister(queue_session_id, waiter_id=queue_waiter_id)
                     except Exception:
                         pass
                     return (
@@ -4415,7 +4424,7 @@ async def _converse_core(
         # callback mode, whose whole point was to stay registered).
         if queue_session_id is not None and wait_mode_registered and not conch._acquired:
             try:
-                ConchQueue.deregister(queue_session_id)
+                ConchQueue.deregister(queue_session_id, waiter_id=queue_waiter_id)
             except Exception:
                 pass
 
