@@ -79,7 +79,7 @@ When a tool event fires, the receiver searches for sounds from most specific to 
 | 3 | `{event}/mcp/default.mp3` | Any MCP tool |
 | 4 | `{event}/{tool}/subagent/{subagent}.mp3` | Specific subagent type |
 | 5 | `{event}/{tool}/[01-99\|default].mp3` | Specific tool |
-| 6 | `{event}/default.mp3` | Any tool for that event |
+| 6 | `{event}/[01-99\|default].mp3` | Any tool for that event |
 | 7 | `fallback.mp3` | Nothing else matched |
 
 Both `.mp3` and `.wav` formats are supported at every level.
@@ -87,6 +87,8 @@ Both `.mp3` and `.wav` formats are supported at every level.
 ### Numbered Variants
 
 Place numbered files (`01.mp3`, `02.mp3`, ..., `99.mp3`) alongside `default.mp3` in any tool directory. The receiver randomly selects one, adding variety to repeated operations.
+
+This also works at the event level: numbered files directly in `PreToolUse/` or `PostToolUse/` give every tool random variants without a folder per tool. Files may carry a short description after an underscore (`01_tweet.mp3`). When numbered files are present, `default.mp3` in the same folder is ignored.
 
 ### Muting Specific Tools
 

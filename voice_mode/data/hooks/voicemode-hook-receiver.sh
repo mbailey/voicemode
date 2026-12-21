@@ -315,7 +315,7 @@ select_variant() {
 #   3. {event}/mcp/default.{mp3,wav}                           - MCP-wide default
 #   4. {event}/{tool}/subagent/{subagent}.{mp3,wav}            - Task subagent
 #   5. {event}/{tool}/[01-99|default].{mp3,wav}                - Tool variants
-#   6. {event}/default.{mp3,wav}                               - Event default
+#   6. {event}/[01-99|default].{mp3,wav}                       - Event variants
 #   7. fallback.{mp3,wav}                                      - Global fallback
 #
 # Examples:
@@ -390,13 +390,9 @@ find_sound_file() {
     return 0
   fi
 
-  # 4. Event-level default (no variants at this level)
-  if [[ -f "$SOUNDFONTS_BASE/$event_dir/default.mp3" ]]; then
-    echo "$SOUNDFONTS_BASE/$event_dir/default.mp3"
-    return 0
-  fi
-  if [[ -f "$SOUNDFONTS_BASE/$event_dir/default.wav" ]]; then
-    echo "$SOUNDFONTS_BASE/$event_dir/default.wav"
+  # 4. Event-level variants, then event-level default
+  if sound_file=$(select_variant "$SOUNDFONTS_BASE/$event_dir" 2>/dev/null); then
+    echo "$sound_file"
     return 0
   fi
 
