@@ -101,7 +101,8 @@ def parse_compact_rules(text: str) -> Dict[str, List[PronounceRule]]:
 
         direction = tokens[0].lower()
         pattern = tokens[1]
-        replacement = tokens[2]
+        # The replacement runs to the description, with or without quotes
+        replacement = ' '.join(tokens[2:])
 
         if direction not in ('tts', 'stt'):
             logger.warning(f"Line {line_num}: Direction must be TTS or STT (case insensitive), got '{tokens[0]}'")
