@@ -1,0 +1,24 @@
+{
+  "SessionStart": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "[ -x \"$HOME/.voicemode/over-helper/run.sh\" ] && \"$HOME/.voicemode/over-helper/run.sh\" >/dev/null 2>&1 || true"
+        }
+      ]
+    }
+  ],
+  "PreToolUse": [
+    {
+      "matcher": "mcp__plugin_voicemode_voicemode__converse|mcp__voicemode__converse",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "[ -x \"$HOME/.voicemode/over-helper/run.sh\" ] && \"$HOME/.voicemode/over-helper/run.sh\" >/dev/null 2>&1 || true",
+          "timeout": 10
+        }
+      ]
+    }
+  ]
+}
