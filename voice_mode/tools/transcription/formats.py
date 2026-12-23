@@ -9,18 +9,15 @@ from .types import TranscriptionResult, OutputFormat
 
 def format_timestamp_srt(seconds: float) -> str:
     """Format timestamp for SRT (HH:MM:SS,mmm)"""
-    hours = int(seconds // 3600)
-    minutes = int((seconds % 3600) // 60)
-    secs = seconds % 60
-    return f"{hours:02d}:{minutes:02d}:{secs:06.3f}".replace(".", ",")
+    return format_timestamp_vtt(seconds).replace(".", ",")
 
 
 def format_timestamp_vtt(seconds: float) -> str:
     """Format timestamp for WebVTT (HH:MM:SS.mmm)"""
-    hours = int(seconds // 3600)
-    minutes = int((seconds % 3600) // 60)
-    secs = seconds % 60
-    return f"{hours:02d}:{minutes:02d}:{secs:06.3f}"
+    total_seconds, millis = divmod(round(seconds * 1000), 1000)
+    total_minutes, secs = divmod(total_seconds, 60)
+    hours, minutes = divmod(total_minutes, 60)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d}.{millis:03d}"
 
 
 def convert_to_srt(transcription: Dict[str, Any]) -> str:
