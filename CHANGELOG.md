@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- SRT and WebVTT exports now carry rounded timestamps into the next minute or hour instead of writing invalid times such as `00:00:60.000`.
+
 ## [9.3.0] - 2026-12-21
 
 ### Added
