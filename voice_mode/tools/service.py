@@ -13,7 +13,7 @@ import psutil
 
 from voice_mode.server import mcp
 from voice_mode.config import WHISPER_PORT, KOKORO_PORT, MLX_AUDIO_PORT, SERVICE_AUTO_ENABLE
-from voice_mode.utils.services.common import find_process_by_port, check_service_status
+from voice_mode.utils.services.common import find_process_by_port, check_service_status, is_port_accessible
 
 # Default port for VoiceMode serve command (HTTP MCP server)
 VOICEMODE_SERVE_PORT = 8765
@@ -390,6 +390,13 @@ async def start_service(service_name: str) -> str:
         port = 3000
     if find_process_by_port(port):
         return f"{service_name.capitalize()} is already running on port {port}"
+    # A server we can't see as a local process (Docker, another user, an SSH forward)
+    # still holds the port, so a second one couldn't bind it.
+    if is_port_accessible(port):
+        return (
+            f"❌ {service_name.capitalize()} not started: port {port} is already in use "
+            "by a server VoiceMode didn't start"
+        )
 
     system = platform.system()
 
