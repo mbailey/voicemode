@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `voicemode service start` no longer launches a second server when the port is already
+  served by something VoiceMode didn't start, such as a Docker container (#534). It says
+  so and stops.
+
 ## [9.3.0] - 2026-12-21
 
 ### Added

@@ -67,9 +67,23 @@ class TestUnifiedServiceTool:
             assert "already running" in result
     
     @pytest.mark.asyncio
+    async def test_start_service_port_served_by_other(self):
+        """Test starting a service whose port is served by something VoiceMode can't see, like Docker"""
+        with patch('voice_mode.tools.service.find_process_by_port', return_value=None), \
+             patch('voice_mode.tools.service.is_port_accessible', return_value=True), \
+             patch('subprocess.Popen') as mock_popen, \
+             patch('subprocess.run') as mock_run:
+            result = await service("kokoro", "start")
+            assert "❌" in result
+            assert "already in use" in result
+            mock_popen.assert_not_called()
+            mock_run.assert_not_called()
+
+    @pytest.mark.asyncio
     async def test_start_whisper_service(self):
         """Test starting whisper service"""
         with patch('voice_mode.tools.service.find_process_by_port', side_effect=[None, MagicMock()]), \
+             patch('voice_mode.tools.service.is_port_accessible', return_value=False), \
              patch('voice_mode.tools.service.find_whisper_server', return_value="/path/to/whisper-server"), \
              patch('voice_mode.tools.service.find_whisper_model', return_value="/path/to/model.bin"), \
              patch('subprocess.Popen') as mock_popen, \
@@ -93,6 +107,7 @@ class TestUnifiedServiceTool:
     async def test_start_whisper_missing_binary(self):
         """Test starting whisper when binary is missing"""
         with patch('voice_mode.tools.service.find_process_by_port', return_value=None), \
+             patch('voice_mode.tools.service.is_port_accessible', return_value=False), \
              patch('voice_mode.tools.service.find_whisper_server', return_value=None), \
              patch('pathlib.Path.exists', return_value=False):
             result = await service("whisper", "start")
